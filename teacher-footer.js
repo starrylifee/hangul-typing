@@ -20,24 +20,108 @@
 #tdg-sheet .tdg-bar{display:flex!important;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;z-index:1;background:#f7faf7;color:#12261b;padding:9px 0 7px;font:700 15px/1.4 system-ui,sans-serif}
 #tdg-sheet .tdg-close{all:unset;display:block;flex:none;padding:8px 13px;cursor:pointer;border:1px solid #adbcaf;border-radius:12px;background:white;color:#1e3d2b;font:700 14px/1.2 system-ui,sans-serif}
 #tdg-sheet .tdg-context{display:block;margin:0 0 6px;padding:10px 13px;border-radius:10px;background:#e2f3ed;color:#172f26;font:500 14px/1.65 system-ui,'Malgun Gothic',sans-serif;letter-spacing:normal;text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-#tdg-sheet #tdg-profile#tdg-profile{margin:9px auto!important;border-radius:14px!important}
-#tdg-sheet #tdg-profile#tdg-profile summary{white-space:normal!important;justify-content:center!important;flex-wrap:wrap!important}
-#tdg-sheet #tdg-profile#tdg-profile summary svg{height:106px!important;width:106px!important;max-width:106px!important;max-height:106px!important;flex-basis:100%!important}
-#tdg-sheet #tdg-profile#tdg-profile summary{display:grid!important;grid-template-columns:106px auto!important;grid-template-rows:auto auto!important;column-gap:16px!important;row-gap:6px!important}
-#tdg-sheet #tdg-profile#tdg-profile summary svg{grid-row:1 / 3!important;grid-column:1!important}
+/* The inline control occupies the existing terms row. Its full description stays in the dialog. */
+#tdg-slot[data-inline]{
+  display:inline-flex!important;position:relative!important;inset:auto!important;vertical-align:middle!important;
+  flex:0 0 auto!important;align-items:center!important;align-self:center!important;justify-content:center!important;
+  container-type:normal!important;box-sizing:border-box!important;width:max-content!important;max-width:100%!important;
+  min-width:0!important;height:18px!important;min-height:0!important;padding:0!important;margin:0 2px!important;
+  line-height:1!important;white-space:nowrap!important;overflow:visible!important;letter-spacing:normal!important;
+  pointer-events:auto!important;z-index:1;isolation:isolate;text-align:left;cursor:pointer
+}
+#tdg-slot[data-inline][data-spaced]{margin-left:9px!important}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile:not([open]){
+  display:block!important;flex:none!important;width:max-content!important;max-width:none!important;
+  border:1px solid #17241a!important;border-radius:18px!important;box-shadow:1px 1px 0 #17241a!important;
+  padding:3px 7px 3px 5px!important;height:28px!important;margin:0!important;
+  font:600 12px/1.25 system-ui,'Malgun Gothic',sans-serif!important;overflow:visible!important
+}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile>summary{
+  display:inline-flex!important;flex-wrap:nowrap!important;align-items:center!important;
+  height:20px!important;margin:0!important;padding:0!important;white-space:nowrap!important;gap:5px!important;vertical-align:top!important
+}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile>summary svg{
+  width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;max-width:20px!important;max-height:20px!important;flex:none!important
+}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile .tdg-t{font:700 12px/20px system-ui,'Malgun Gothic',sans-serif!important;white-space:nowrap!important}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile .tdg-s{
+  max-width:none!important;flex:none!important;display:inline-block!important;font-size:11px!important;
+  overflow:visible!important;text-overflow:clip!important;line-height:18px!important;white-space:nowrap!important
+}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile .tdg-c{
+  display:inline-flex!important;align-items:center!important;flex:none!important;white-space:nowrap!important;
+  font:700 11.5px/18px system-ui,'Malgun Gothic',sans-serif!important;border-radius:12px!important;
+  padding:0 6px!important;margin:0!important;height:18px!important
+}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile .tdg-m{display:none!important}
+#tdg-slot[data-inline]:not([data-size="full"]) #tdg-profile#tdg-profile .tdg-s,
+#tdg-slot[data-inline]:is([data-size="short"],[data-size="small"]) #tdg-profile#tdg-profile .tdg-t,
+#tdg-slot[data-inline][data-size="small"] #tdg-profile#tdg-profile .tdg-c .tdg-prefix{display:none!important}
+#tdg-slot[data-inline][data-size="small"] #tdg-profile#tdg-profile:not([open]){
+  padding-inline:3px!important
+}
+#tdg-slot[data-inline][data-size="small"] #tdg-profile#tdg-profile>summary{gap:3px!important}
+#tdg-slot[data-inline][data-size="small"] #tdg-profile#tdg-profile .tdg-c{padding-inline:4px!important}
+#tdg-slot[data-inline] #tdg-profile#tdg-profile:hover{background:#f3faf0!important}
+/* Give the expanded chart its own box. The mini summary normally reserves only 20px. */
+#tdg-sheet#tdg-sheet{width:min(744px,calc(100vw - 20px))!important;max-height:94vh!important;max-height:94dvh!important;box-sizing:border-box!important;line-height:1.5!important}
+#tdg-sheet#tdg-sheet .tdg-bar{z-index:2;min-height:52px}
+#tdg-sheet#tdg-sheet .tdg-bar span{font:700 15px/1.4 system-ui,'Malgun Gothic',sans-serif;white-space:normal;overflow-wrap:anywhere}
+#tdg-sheet#tdg-sheet .tdg-context{padding:9px 12px;font-size:13.5px;line-height:1.55}
+#tdg-sheet #tdg-profile#tdg-profile[open]{
+  width:100%!important;max-width:none!important;min-width:0!important;margin:10px auto 3px!important;
+  padding:14px 16px!important;border:1px solid #b7c7bc!important;border-radius:14px!important;
+  box-shadow:none!important;font:400 13px/1.55 system-ui,'Malgun Gothic',sans-serif!important
+}
+#tdg-sheet #tdg-profile#tdg-profile[open]>summary{
+  display:grid!important;height:auto!important;min-height:106px!important;max-height:none!important;
+  grid-template-columns:106px max-content!important;grid-template-rows:auto auto!important;
+  align-items:center!important;justify-content:center!important;gap:5px 15px!important;
+  padding:0!important;margin:0!important;line-height:1.4!important;white-space:normal!important;
+  position:static!important;overflow:visible!important
+}
+#tdg-sheet #tdg-profile#tdg-profile[open]>summary svg{grid-row:1 / 3!important;grid-column:1!important;align-self:center!important;
+ width:106px!important;height:106px!important;max-width:106px!important;max-height:106px!important}
 #tdg-sheet #tdg-profile#tdg-profile .tdg-t{grid-column:2!important;grid-row:1!important;align-self:end!important;font-size:15px!important}
-#tdg-sheet #tdg-profile#tdg-profile .tdg-c{grid-column:2!important;grid-row:2!important;align-self:start!important;justify-self:start!important;font-size:13px!important}
+#tdg-sheet #tdg-profile#tdg-profile .tdg-c{grid-column:2!important;grid-row:2!important;align-self:start!important;justify-self:start!important;font-size:13px!important;height:auto!important;line-height:1.5!important}
 #tdg-sheet #tdg-profile#tdg-profile :is(.tdg-s,.tdg-m){display:none!important}
-#tdg-slot{container-type:inline-size}
-@container (max-width:380px){
-  #tdg-slot #tdg-profile#tdg-profile:not(.tdg-mini) .tdg-m{font-size:0!important}
-  #tdg-slot #tdg-profile#tdg-profile:not(.tdg-mini) .tdg-m::after{content:'▾';font-size:15px}
+#tdg-sheet #tdg-profile#tdg-profile[open] .tdg-b{font-size:13px!important;line-height:1.55!important}
+#tdg-sheet #tdg-profile#tdg-profile[open] .tdg-b .tdg-sh{color:#21533c!important;font-size:13px!important}
+#tdg-sheet #tdg-profile#tdg-profile[open] .tdg-ax>li{margin:0!important;line-height:1.6!important}
+#tdg-sheet #tdg-profile#tdg-profile[open] .tdg-pr>li{margin:0!important;padding-block:3px!important;line-height:1.55!important}
+#tdg-sheet #tdg-profile#tdg-profile[open] .tdg-ax+.tdg-sh{clear:both!important;border-top:1px solid #dae2da!important;padding-top:9px!important}
+@media(min-width:590px){
+  #tdg-sheet #tdg-profile#tdg-profile[open]>summary{
+    float:left!important;width:164px!important;min-height:174px!important;
+    display:flex!important;flex-flow:column nowrap!important;gap:6px!important;
+    justify-content:center!important;align-items:center!important
+  }
+  #tdg-sheet #tdg-profile#tdg-profile[open]>summary :is(.tdg-t,.tdg-c){align-self:center!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open] .tdg-b{margin:0!important;border:0!important;padding:0!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open] .tdg-b>:is(.tdg-n,.tdg-ax,.tdg-n+.tdg-sh){margin-inline-start:188px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open] .tdg-b>.tdg-n{margin-bottom:2px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open] .tdg-b>.tdg-n+.tdg-sh{margin-top:4px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open] .tdg-b>.tdg-ax{min-height:126px!important}
 }
-@container (max-width:270px){
-  #tdg-slot #tdg-profile#tdg-profile .tdg-s{display:none!important}
-  #tdg-slot #tdg-profile#tdg-profile:not(.tdg-mini) .tdg-m{display:none!important}
-  #tdg-slot #tdg-profile#tdg-profile:not(.tdg-mini) summary{justify-content:center!important}
+@media(max-width:440px){
+  #tdg-sheet#tdg-sheet{padding-inline:8px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open]{padding:12px 10px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open]>summary{grid-template-columns:96px max-content!important;column-gap:10px!important;min-height:96px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open]>summary svg{width:96px!important;height:96px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open] .tdg-t{font-size:14px!important}
+  #tdg-sheet #tdg-profile#tdg-profile[open] .tdg-pr b{flex:0 0 56px!important}
 }
+[data-tdg-row]{min-width:0;max-width:100%;align-items:center!important}
+[data-tdg-row="base"]{flex-wrap:wrap!important;row-gap:5px!important;column-gap:10px!important}
+[data-tdg-row="base"]>a,[data-tdg-row="base"]>span{white-space:nowrap!important}
+[data-tdg-row="base"][data-tdg-tight]{column-gap:6px!important;justify-content:center!important}
+[data-tdg-row="base"][data-tdg-stack]>span:first-child{flex-basis:100%!important;text-align:center!important}
+[data-tdg-row="base"][data-tdg-stack]{justify-content:center!important}
+[data-tdg-row="base"][data-tdg-compact] > :is(a,span){font-size:12px!important}
+[data-tdg-row="base"][data-tdg-compact]>span a{font-size:inherit!important}
+[data-tdg-row="base"][data-tdg-compact]{column-gap:5px!important}
+[data-tdg-row="base"][data-tdg-compact]>a{padding-inline:0!important}
+#tdg-slot[data-inline][data-hold]>#tdg-profile{display:none!important}
 #tdg-slot,#tdg-sheet{zoom:1.25}@media(max-width:760px){#tdg-slot,#tdg-sheet{zoom:1}}
 @media print{#tdg-slot,#tdg-sheet{display:none!important}}
 </style>
@@ -47,7 +131,70 @@
     summary.setAttribute('aria-expanded', 'false');
     summary.setAttribute('aria-haspopup', 'dialog');
     summary.setAttribute('aria-label', '정보 처리 6항목과 교사 자기점검 7개 확인 내용 보기');
-    anchor.after(slot);
+    const row = anchor;
+    const terms = row && Array.from(row.querySelectorAll('a,button')).find(el => /이용약관|^약관$|^terms$/i.test(el.textContent.replace(/\s/g, '')));
+    const privacy = row && Array.from(row.querySelectorAll('a,button')).find(el => /개인정보|처리방침|privacy/i.test(el.textContent.replace(/\s/g, '')));
+    const count = summary.querySelector('.tdg-c');
+    const prefix = document.createElement('span');
+    prefix.className = 'tdg-prefix';
+    prefix.textContent = '원칙\u00a0';
+    count.replaceChildren(prefix, document.createTextNode('7/7'));
+    summary.title = '정보 처리 6항목과 교사 자기점검 7/7';
+    if (row && terms) {
+      slot.dataset.inline = '';
+      slot.dataset.size = 'small';
+      row.setAttribute('data-tdg-row','base');
+      if (!getComputedStyle(row).display.includes('flex') || (parseFloat(getComputedStyle(row).columnGap)||0) < 3) slot.dataset.spaced = '';
+      if (terms.parentElement === row) terms.after(slot); else row.append(slot);
+      // Try the most informative label that keeps the existing policy links together.
+      let lastWidth = -1;
+      const fit = () => {
+        if (!slot.isConnected || !slot.contains(profile) || !terms.offsetWidth || !row.offsetWidth) return;
+        const center = n => { const b=n.getBoundingClientRect(); return b.top + b.height/2; };
+        const check = () => {
+          const a = profile.getBoundingClientRect(), b = row.getBoundingClientRect(), t = terms.getBoundingClientRect();
+          const within = a.left >= 1 && a.right <= document.documentElement.clientWidth - 1 && b.left >= -2 &&
+            b.right <= document.documentElement.clientWidth + 2 && row.scrollWidth <= row.clientWidth+3;
+          return within && Math.abs(center(terms)-center(summary)) <= 6 && a.left >= t.right + 1;
+        };
+        const sizes = profile.classList.contains('tdg-mini') ? ['full','label','short','small'] : ['label','short','small'];
+        slot.dataset.size = 'small';
+        if (row.dataset.tdgRow === 'base') {
+          const brand = row.firstElementChild;
+          const split = () => brand && (Math.abs(center(brand) - center(terms)) > 9 || !check());
+          row.removeAttribute('data-tdg-compact');
+          row.removeAttribute('data-tdg-tight');
+          row.removeAttribute('data-tdg-stack');
+          if (split()) row.dataset.tdgTight = '';
+          if (split()) row.dataset.tdgCompact = '';
+          if (split()) row.dataset.tdgStack = '';
+        }
+        const tightHeight = row.offsetHeight;
+        const outerHeight = row.parentElement?.offsetHeight || 0;
+        const together = privacy && Math.abs(center(terms)-center(privacy)) <= 6;
+        for (const size of sizes) {
+          slot.dataset.size = size;
+          if (row.offsetHeight > tightHeight + 2 || (row.parentElement?.offsetHeight || 0) > outerHeight + 3 || !check()) continue;
+          if (together && Math.abs(center(terms)-center(privacy)) > 6) continue;
+          break;
+        }
+        lastWidth = row.parentElement?.clientWidth || 0;
+      };
+      fit();
+      if (document.fonts) document.fonts.ready.then(fit);
+      const refit=()=>{ if (slot.isConnected) fit(); else window.removeEventListener('resize',refit); };
+      window.addEventListener('resize', refit, {passive:true});
+      if ('ResizeObserver' in window && row.parentElement) {
+        const observer = new ResizeObserver(() => {
+          if (!slot.isConnected) {observer.disconnect();window.removeEventListener('resize',refit);return;}
+          if (row.parentElement?.clientWidth !== lastWidth || (!lastWidth && row.offsetWidth)) fit();
+        });
+        observer.observe(row.parentElement);
+      }
+      slot.addEventListener('tdg-return',fit);
+    } else {
+      anchor.after(slot);
+    }
     const sheet = document.createElement('dialog');
     sheet.id = 'tdg-sheet';
     sheet.lang = 'ko';
@@ -62,6 +209,8 @@
       profile.open = false;
       slot.append(profile);
       slot.style.minHeight = '';
+      slot.style.removeProperty('width');
+      slot.dispatchEvent(new Event('tdg-return'));
       summary.setAttribute('aria-expanded', 'false');
       sheet.remove();
       summary.focus({preventScroll:true});
@@ -71,7 +220,8 @@
       if (sheet.open) { sheet.close(); return; }
       if (!slot.isConnected) return;
       const container = slot.closest('dialog[open]') || document.body;
-      slot.style.minHeight = slot.offsetHeight + 'px';
+      if (slot.hasAttribute('data-inline')) slot.style.setProperty('width', slot.offsetWidth + 'px', 'important');
+      else slot.style.minHeight = slot.offsetHeight + 'px';
       container.append(sheet);
       sheet.append(profile);
       profile.open = true;
