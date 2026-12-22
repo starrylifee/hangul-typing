@@ -174,83 +174,66 @@ var REPORT = (function () {
   };
   var ALL_MODES = ['place', 'word', 'short', 'long', 'game'];
 
-  var aiComment = null;      // Solar 가 써 준 문장
+  var aiComment = null, requested = false, requestNo = 0;
 
   function render() {
-    var today = APP.todayKey();
-    APP.dayLog(today);                      // 없으면 만들어 둔다
-    var sum = summarize(today);
-    var jd = judgeDay(sum);
-    var g = goals();
-    var hist = history();
-    var name = APP.rec.name || '';
+    const today = APP.todayKey();
+    const sum = summarize(today), jd = judgeDay(sum), g = goals(), hist = history();
+    const top = missTop(sum.miss, 5);
+    const did = ALL_MODES.filter(m => sum.modes[m]);
+    const notYet = ALL_MODES.filter(m => !sum.modes[m]);
+    const active = did.length > 0;
+    const { link, icon, metric } = UI;
+    const joined = !!APP.rec.cloud;
+    const cardTitle = active ? '이 기기의 오늘 기록' : '아직 기록이 없어요';
+    const checks = jd.checks.map((c, i) => {
+      const target = [g.minutes + '분', g.acc + '%', '한 단계 이상 도달'][i];
+      const got = i === 2 && c.ok ? jd.levelPass.join('·') + '단계' : c.got;
+      return `<div class="checkrow">${icon(c.ok ? 'circle' : 'clock', 20)}
+        <span class="sr">${c.ok ? '도달' : '연습 중'}</span>
+        <div>${['하루 연습', '정확도', '단계별 타수'][i]}<small>${esc(target)}</small></div>
+        <b>${esc(got)}</b></div>`;
+    }).join('');
+    const activity = did.map(m => `<span>${MODE_LABEL[m]} <b>${sum.modes[m]}회</b></span>`).join('');
+    const name = APP.rec.name || '';
+    $('report-date').textContent = (name ? name + ' · ' : '') + fmtDate(today);
+    let h = `<div id="report-notice" role="status">${STUDENT.notice()}</div>
+      <div id="report-goal">${joined ? STUDENT.goalBlock(true) : ''}</div>
+      <div class="report-grid"><div>
+        <div class="row between"><h2>${cardTitle}</h2>${link('start', '연습 시작하기', 'enter')}</div>
+        <dl class="metrics">${metric('연습 시간', fmtMin(sum.sec))}${metric('정확도', sum.keys ? sum.acc + '%' : '측정 전')}
+          ${metric('최고 타수', sum.cpm + '타')}${metric('고쳐 친 횟수', sum.err + '번')}</dl>
+        <div class="note">${icon('info', 19)}<div>
+          <div id="report-sync" role="status">${active ? STUDENT.syncLine() : ''}</div>
+          <span id="class-check"></span>
+          ${joined ? '반에 도착한 기록으로 목표를 확인해요. 그라운드 지급 여부는 선생님이 확인해요.' : '정규 연습과 게임만 하루 합계에 더해요. 복습과 엽서는 따로 세지 않아요.'}
+        </div></div>
+        <div class="line-title"><h3>오늘 한 활동 · ${sum.keys.toLocaleString()}타</h3>${link('village', joined ? '마을 ' + VILLAGE.points() + 'P' : '마을 둘러보기')}</div>
+        <div class="mode-summary">${activity || '첫 연습을 마치면 여기에 기록이 생겨요.'}</div>
+        ${notYet.length && active ? '<p class="small untried">아직 안 한 연습 · ' + notYet.map(m => MODE_LABEL[m]).join(' · ') + '</p>' : ''}
+        ${STUDENT.reviewLink()}
+      </div>
+      <div class="personal"><div class="row between"><h2>내 연습 기준</h2><strong>${jd.done} / 3</strong></div>
+        <p class="small">내가 살펴보는 기준이에요. 학급 목표와 따로 확인해요.</p>${checks}
+        <button class="link" id="level-detail">단계별 타수 기준 보기 ${icon('down', 18)}</button>
+      </div></div>
+      <div class="report-note">
+        <button class="link" id="report-name">${icon('class')}${name ? '이름표 바꾸기' : '이름표 고르기'}</button>
+        <span class="small">PDF에는 이름표와 날짜별 기록이 들어가요. 다른 사람과 공유할 때 주의해 주세요.</span>
+      </div>`;
 
-    var did = ALL_MODES.filter(function (m) { return sum.modes[m]; });
-    var notYet = ALL_MODES.filter(function (m) { return !sum.modes[m]; });
-    var top = missTop(sum.miss, 5);
-
-    var h = '';
-
-    /* --- 머리말 --- */
-    h += '<div class="rep-head">' +
-      '<div>' +
-      '<div class="rep-school">신답초등학교 AI 디지털 선도학교 여름캠프</div>' +
-      '<h2>한글 타자 연습 · 오늘 학습 리포트</h2>' +
-      '<div class="rep-date">' + fmtDate(today) + '</div>' +
-      '</div>' +
-      '<div class="rep-name">' +
-      '<label>이름</label>' +
-      '<input type="text" id="rep-name" value="' + esc(name) + '" placeholder="이름을 적어 주세요" maxlength="20">' +
-      '</div>' +
-      '</div>';
-
-    /* --- 오늘 목표 --- */
-    h += '<div class="verdict ' + (jd.done === 3 ? 'ok' : jd.done >= 1 ? 'mid' : 'no') + '">' +
-      '<div class="v-badge">' + jd.grade + '</div>' +
-      '<div class="v-checks"><div class="v-cap">오늘 목표 ' + jd.done + ' / 3</div>';
-    jd.checks.forEach(function (c) {
-      h += '<div class="v-chk ' + (c.ok ? 'y' : 'n') + '">' +
-        '<span class="mk">' + (c.ok ? '✓' : '·') + '</span>' +
-        '<span class="lb">' + esc(c.label) + '</span>' +
-        '<span class="gt">' + esc(c.got) + '</span></div>';
-    });
-    h += '</div></div>';
-
-    /* --- 오늘 숫자 --- */
-    h += '<div class="rep-cards">' +
-      card('연습 시간', fmtMin(sum.sec), '목표 ' + g.minutes + '분', sum.sec >= g.minutes * 60) +
-      card('친 글자 수', sum.keys.toLocaleString() + '타', '오타 ' + sum.err + '번', true) +
-      card('가장 빠른 타수', sum.cpm + '타', '분당', true) +
-      card('정확도', sum.keys || sum.err ? sum.acc + '%' : '측정 전', '목표 ' + g.acc + '%', sum.acc >= g.acc) +
-      '</div>';
-
-    /* --- 한 것 / 안 한 것 --- */
-    h += '<div class="rep-two">';
-    h += '<section class="rep-box"><h3>오늘 한 것</h3>';
-    if (did.length) {
-      h += '<ul class="did">';
-      did.forEach(function (m) {
-        h += '<li><b>' + MODE_LABEL[m] + '</b><span>' + sum.modes[m] + '번</span></li>';
-      });
-      h += '</ul>';
-    } else {
-      h += '<p class="empty">아직 연습을 시작하지 않았습니다.</p>';
+    if (active) {
+      if (!aiComment) aiComment = ruleComment(sum, jd, top);
+      h += `<section class="rep-box comment-box"><h3 id="comment-title">${requested ? 'AI 총평' : '오늘의 연습 안내'}</h3>
+        <p id="ai-comment" role="status">${esc(aiComment)}</p>
+        <div class="comment-option">
+          <p class="small">AI 총평을 요청하면 앱 서버를 거쳐 Upstage에 오늘의 시간, 타수, 정확도, 단계별 요약, 연습 종류와 횟수, 자주 고친 글쇠와 개인 기준을 보내요. 이름표와 입력한 글은 보내지 않아요.</p>
+          <button class="soft" id="request-comment" ${requested ? 'hidden' : ''}>AI 총평 받기</button>
+        </div></section>`;
     }
-    h += '</section>';
-
-    h += '<section class="rep-box"><h3>아직 안 한 것</h3>';
-    if (notYet.length) {
-      h += '<ul class="notyet">';
-      notYet.forEach(function (m) { h += '<li>' + MODE_LABEL[m] + '</li>'; });
-      h += '</ul>';
-    } else {
-      h += '<p class="empty good">다섯 가지를 모두 해냈습니다.</p>';
-    }
-    h += '</section>';
-    h += '</div>';
 
     /* --- 단계별 --- */
-    h += '<section class="rep-box"><h3>단계별 기록</h3>';
+    h += '<section class="rep-box" tabindex="-1" id="level-results"><h3>단계별 기록</h3><p class="small">자리, 낱말, 짧은 글에서 한 단계라도 목표 타수에 닿으면 통과해요.</p>';
     var lvRows = '';
     DATA.LEVELS.forEach(function (lv) {
       var b = sum.byLevel[lv.no];
@@ -266,7 +249,7 @@ var REPORT = (function () {
         '<td class="c">' + b.n + '번</td>' +
         '<td class="c"><b>' + b.cpm + '타</b></td>' +
         '<td class="c">' + b.acc + '%</td>' +
-        '<td class="c">' + (ok ? '<span class="ok">통과</span>' : target + '타') + '</td></tr>';
+        '<td class="c">' + target + '타' + (ok ? ' <span class="ok">통과</span>' : '') + '</td></tr>';
     });
     h += '<table class="rep-table"><thead><tr>' +
       '<th>단계</th><th>이름</th><th class="c">횟수</th><th class="c">최고 타수</th>' +
@@ -275,7 +258,7 @@ var REPORT = (function () {
 
     /* --- 자주 틀린 자리 --- */
     h += '<div class="rep-two">';
-    h += '<section class="rep-box"><h3>자주 틀린 자리</h3>';
+    h += '<section class="rep-box"><h3>오늘 자주 고친 자리</h3>';
     if (top.length) {
       h += '<div class="miss-list">';
       top.forEach(function (t) {
@@ -285,9 +268,9 @@ var REPORT = (function () {
           '<span class="mc">' + t.count + '번</span>' +
           '</div>';
       });
-      h += '</div><p class="hintnote">이 자리들을 자리 연습에서 한 번 더 해 보면 좋겠습니다.</p>';
+      h += '</div><p class="hintnote">자리 연습에서 이 글쇠를 한 번 더 눌러 봐요.</p>';
     } else {
-      h += '<p class="empty good">눈에 띄게 틀린 자리가 없습니다.</p>';
+      h += '<p class="empty good">자주 틀린 자리가 없어요.</p>';
     }
     h += '</section>';
 
@@ -303,13 +286,13 @@ var REPORT = (function () {
       });
       h += '</tbody></table>';
     } else {
-      h += '<p class="empty">오늘은 게임을 하지 않았습니다.</p>';
+      h += '<p class="empty">오늘은 아직 게임 기록이 없어요.</p>';
     }
     h += '</section>';
     h += '</div>';
 
     /* --- 지난 날과 견주기 (캠프가 길어질 수 있어 최근 것만 그린다) --- */
-    if (hist.length > 1) {
+    if (hist.length) {
       var first = hist[0], last = hist[hist.length - 1];
       var totalKeys = 0, totalSec = 0;
       hist.forEach(function (x) { totalKeys += x.d.keys || 0; totalSec += x.d.sec || 0; });
@@ -326,39 +309,39 @@ var REPORT = (function () {
       var show = hist.slice(-21);
       var maxCpm = 1;
       show.forEach(function (x) { if (x.d.cpm > maxCpm) maxCpm = x.d.cpm; });
-      h += '<div class="bars' + (show.length > 12 ? ' many' : '') + '">';
+      h += '<div class="daily-bars" aria-label="최근 21일의 최고 타수">';
       show.forEach(function (x) {
-        var pct = Math.round(x.d.cpm / maxCpm * 100);
-        h += '<div class="bar' + (x.date === today ? ' now' : '') + '">' +
-          '<div class="bv">' + x.d.cpm + '</div>' +
-          '<div class="bcol"><i style="height:' + Math.max(pct, 4) + '%"></i></div>' +
-          '<div class="bd">' + x.date.slice(5).replace('-', '/') + '</div>' +
-          '</div>';
+        const pct = Math.max(1, Math.min(100, Math.round(x.d.cpm / maxCpm * 100)));
+        const when = x.date.slice(5).replace('-', '/');
+        h += `<div class="daily-bar${x.date === today ? ' is-today' : ''}"><b>${esc(x.d.cpm)}</b>
+          <div><i style="height:${pct}%"></i></div><span>${esc(when)}</span></div>`;
       });
-      h += '</div><p class="hintnote">막대는 그날 가장 빠른 타수입니다.' +
-        (hist.length > 21 ? ' 최근 21일만 그렸습니다.' : '') + '</p></section>';
+      h += '</div><p class="hintnote">최근 21일의 가장 빠른 타수예요. PDF로 불러온 날도 함께 보여요.</p>';
+      h += '<details><summary>날짜별 기록 보기</summary><table class="rep-table"><thead><tr><th>날짜</th><th>시간</th><th>타건 수</th><th>정확도</th><th>최고 타수</th></tr></thead><tbody>';
+      for (const { date, d } of hist.slice().reverse()) {
+        h += `<tr><td>${esc(date)}</td><td>${fmtMin(d.sec)}</td><td>${esc(d.keys)}</td><td>${esc(d.acc)}%</td><td>${esc(d.cpm)}타</td></tr>`;
+      }
+      h += '</tbody></table></details></section>';
     }
 
     /* --- 내 마을 (반에 로그인한 학생만) --- */
     h += villageSection();
 
-    /* --- AI 한마디 --- */
-    h += '<section class="rep-box ai"><h3>선생님 한마디</h3>' +
-      '<div id="ai-comment" class="ai-body">' +
-      (aiComment ? esc(aiComment) : '<span class="dim">평가를 불러오는 중…</span>') +
-      '</div></section>';
-
-    h += '<div class="rep-foot">이 리포트는 이 컴퓨터에만 저장됩니다. ' +
-      'PDF로 내려받아 두면 다음 날 불러와서 기록을 이어 붙일 수 있습니다.</div>';
-
     $('report-body').innerHTML = h;
-
-    $('rep-name').addEventListener('change', function () {
-      APP.rec.name = this.value.trim();
-      APP.save();
+    $('report-body').querySelectorAll('table').forEach(table => {
+      const holder = document.createElement('div');
+      holder.className = 'table-scroll';
+      holder.setAttribute('role', 'region');
+      holder.setAttribute('aria-label', table.closest('section').querySelector('h3').textContent);
+      holder.tabIndex = 0;
+      table.before(holder);
+      holder.appendChild(table);
     });
-
-    if (!aiComment) fetchComment(sum, jd, top);
+    $('level-detail').onclick = () => $('level-results').focus();
+    $('report-name').onclick = () => APP.askName(false);
+    const request = $('request-comment');
+    if (request) request.onclick = () => fetchComment(sum, jd, top);
+    STUDENT.updateState();
     return { sum: sum, judge: jd, top: top, hist: hist };
   }
 
@@ -378,7 +361,7 @@ var REPORT = (function () {
     h += '<div class="rep-cards sm">' +
       card('시즌 포인트', (s.sp || 0) + 'P', '평생 ' + (c.points || 0) + 'P · Lv.' + (c.level || 1), true) +
       card('모은 것', sum.got + ' / ' + sum.total + '개', sum.chapter + '장 ' + sum.chapterName, true) +
-      card('시즌 끝까지', VILLAGE.daysLeft() + '일', '남으면 마을이 새로 시작해요', true) +
+      card('시즌 끝까지', VILLAGE.daysLeft() + '일', '지난 마을도 다시 볼 수 있어요', true) +
       card('다음 목표', sum.done ? '모두 완성' : sum.nextName,
         sum.done ? '🏆 대단해요!' : (sum.nextIn + 'P 남음'), true) +
       '</div>';
@@ -420,7 +403,7 @@ var REPORT = (function () {
       });
       h += '</tbody></table>';
     } else {
-      h += '<p class="empty">아직 마을에 아무것도 없어요. 연습하면 포인트가 쌓여요!</p>';
+      h += '<p class="empty">새 그림이 생기면 받은 날을 보여 드려요.</p>';
     }
 
     /* 지난 시즌 */
@@ -437,8 +420,8 @@ var REPORT = (function () {
 
   function card(k, v, sub, ok) {
     return '<div class="rcard2' + (ok ? '' : ' warn') + '">' +
-      '<div class="k">' + k + '</div><div class="v">' + v + '</div>' +
-      '<div class="s">' + sub + '</div></div>';
+      '<div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div>' +
+      '<div class="s">' + esc(sub) + '</div></div>';
   }
 
   /* =========================================================
@@ -446,26 +429,29 @@ var REPORT = (function () {
      ========================================================= */
   function ruleComment(sum, jd, top) {
     if (sum.keys === 0) {
-      return '오늘은 아직 연습을 시작하지 않았습니다. 자리 연습부터 한 번 해 볼까요.';
+      return '기록에 남은 타수가 없어요. 자리 연습부터 해 볼까요?';
     }
     var s = [];
-    s.push('오늘 ' + fmtMin(sum.sec) + ' 동안 ' + sum.keys.toLocaleString() + '글자를 쳤습니다.');
-    if (sum.acc >= 98) s.push('거의 틀리지 않고 정확하게 쳤습니다.');
-    else if (sum.acc >= 95) s.push('정확도가 좋습니다. 이대로 속도를 조금씩 올려 보세요.');
-    else if (sum.acc >= 88) s.push('속도보다 정확도를 먼저 챙기면 더 빨리 늘 수 있습니다.');
-    else s.push('조금 천천히 쳐서 틀리지 않는 연습을 먼저 해 보면 좋겠습니다.');
+    s.push('오늘 ' + fmtMin(sum.sec) + ' 동안 ' + sum.keys.toLocaleString() + '타를 쳤어요.');
+    if (!sum.err) s.push('한 번도 틀리지 않았어요.');
+    else if (sum.acc >= 98) s.push('거의 틀리지 않고 정확하게 쳤어요.');
+    else if (sum.acc >= 95) s.push('정확도가 높아요. 속도를 조금씩 올려 봐요.');
+    else if (sum.acc >= 88) s.push('다음엔 한 줄을 틀리지 않고 쳐 봐요.');
+    else s.push('글쇠를 하나씩 확인하면서 천천히 쳐 봐요.');
 
     if (top.length) {
-      s.push(top[0].jamo + ' 자리를 ' + top[0].count + '번 틀렸습니다. ' +
-        top[0].finger + '를 제자리에 두고 눌러 보세요.');
+      s.push(top[0].jamo + ' 자리를 ' + top[0].count + '번 틀렸어요. ' +
+        top[0].finger + '로 천천히 눌러 봐요.');
     }
-    if (jd.passed) s.push('오늘 목표를 모두 채웠습니다. 잘했습니다.');
-    else if (sum.sec < goals().minutes * 60) s.push('시간이 조금 모자랍니다. 한 번 더 해 봅시다.');
+    if (jd.passed) s.push('내 연습 기준 세 가지를 모두 채웠어요.');
+    else if (sum.sec < goals().minutes * 60) s.push('내 시간 기준까지 ' + fmtMin(goals().minutes * 60 - sum.sec) + ' 남았어요.');
     return s.join(' ');
   }
 
   function fetchComment(sum, jd, top) {
-    var fallback = ruleComment(sum, jd, top);
+    const version = APP.version(), serial = ++requestNo, btn = $('request-comment');
+    btn.disabled = true;
+    btn.textContent = '총평을 받고 있어요…';
 
     // 학생 이름은 보내지 않는다
     var payload = {
@@ -479,13 +465,22 @@ var REPORT = (function () {
       goals: goals()
     };
 
-    var done = function (txt) {
+    const done = function (txt) {
+      if (APP.version() !== version || requestNo !== serial || sum.date !== APP.todayKey() || !btn.isConnected) return;
+      btn.disabled = false;
+      if (!txt) {
+        $('comment-title').textContent = '오늘의 연습 안내 · AI 총평을 받지 못했어요';
+        btn.textContent = '다시 요청하기';
+        return;
+      }
       aiComment = txt;
-      var el = $('ai-comment');
-      if (el) el.textContent = txt;
+      requested = true;
+      $('comment-title').textContent = 'AI 총평';
+      $('ai-comment').textContent = txt;
+      btn.hidden = true;
     };
 
-    if (sum.keys === 0 || location.protocol === 'file:') { done(fallback); return; }
+    if (sum.keys === 0 || location.protocol === 'file:') { done(null); return; }
 
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 12000);
@@ -500,10 +495,10 @@ var REPORT = (function () {
       if (!r.ok) throw new Error('bad');
       return r.json();
     }).then(function (j) {
-      done(j && j.comment ? j.comment : fallback);
+      done(typeof j?.comment === 'string' ? j.comment : null);
     }).catch(function () {
       clearTimeout(timer);
-      done(fallback);
+      done(null);
     });
   }
 
@@ -517,7 +512,8 @@ var REPORT = (function () {
     DEFAULT_GOALS: DEFAULT_GOALS,
     MARK_A: MARK_A, MARK_B: MARK_B,
     fmtDate: fmtDate, fmtMin: fmtMin,
-    resetComment: function () { aiComment = null; },
+    resetComment: function () { aiComment = null; requested = false; requestNo++; },
+    commentTitle: () => requested ? 'AI 총평' : '오늘의 연습 안내',
     getComment: function () { return aiComment; }
   };
 })();

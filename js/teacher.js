@@ -5,11 +5,27 @@
 (function () {
   'use strict';
 
-  var $ = function (id) { return document.getElementById(id); };
-
-  firebase.initializeApp(FB_CONFIG);
-  var auth = firebase.auth();
-  var db = firebase.firestore();
+  const staff = document.getElementById('staff-private');
+  const $ = id => staff.querySelector('#' + id);
+  const all = selector => staff.querySelectorAll(selector);
+  const board = createClassBoard(staff, function () {
+    if (me) renderStudents();
+    $(curClass ? 'open-board' : me ? 'btn-new-class' : 'btn-google').focus({ preventScroll: true });
+    if (me && curClass) checkBackupDue();
+  });
+  UI.iconSlots(staff);
+  $('login-keys').innerHTML = UI.keyboard(1);
+  if (!window.firebase?.auth || !firebase.firestore) {
+    $('login-msg').textContent = '로그인을 준비하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    $('btn-google').textContent = '다시 불러오기';
+    $('btn-google').onclick = function () { location.reload(); };
+    return;
+  }
+  if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+  let filter = 'all', detailNick = null, readState = 'idle', watchId = 0;
+  let lastRead = '', latestDate = todayKey(), receipts = [], receiptState = 'idle';
 
   var me = null;             // 로그인한 교사
   var classes = [];          // 내 반 목록 [{code, name, goal}]
@@ -55,90 +71,132 @@
   /* =========================================================
      로그인
      ========================================================= */
+  function selectTab(tab) {
+    all('.t-tab').forEach(b => {
+      b.classList.toggle('on', b.dataset.tab === tab);
+      b.setAttribute('aria-pressed', b.dataset.tab === tab);
+    });
+    all('.t-pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  }
+
+  function clearClass() {
+    stopClassWatch();
+    curClass = null;
+    students = [];
+    detailNick = null;
+    receipts = [];
+    receiptState = readState = 'idle';
+    lastRead = '';
+    filter = 'all';
+    all('dialog[open]').forEach(d => d.close());
+    $('stu-rows').replaceChildren();
+    $('td-body').replaceChildren();
+    $('gr-issues').replaceChildren();
+    $('td-title').textContent = $('gr-result').textContent = $('gr-saved').textContent = '';
+    $('gr-key').value = $('gr-class').value = '';
+    $('class-code').textContent = '------';
+    fillGoalForm(null);
+    fillGameForm(null);
+  }
+
+  function updateDate(date) {
+    latestDate = todayKey();
+    selDate = date && date <= latestDate ? date : latestDate;
+    $('stu-date').max = latestDate;
+    $('stu-date').value = selDate;
+    $('gr-result').textContent = '';
+    renderStudents();
+  }
+
   function init() {
-    $('btn-google').onclick = function () {
-      var provider = new firebase.auth.GoogleAuthProvider();
-      auth.signInWithPopup(provider).catch(function (e) {
-        // 팝업이 막힌 환경(일부 크롬북)은 리다이렉트로
-        if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/popup-closed-by-user')) {
-          auth.signInWithRedirect(provider);
-        } else {
-          $('login-msg').textContent = '로그인하지 못했습니다: ' + (e && e.message || e);
+    $('btn-google').onclick = async function () {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      $('login-msg').textContent = '';
+      this.disabled = true;
+      try {
+        await auth.signInWithPopup(provider);
+      } catch (e) {
+        if (e.code === 'auth/popup-blocked') {
+          try { await auth.signInWithRedirect(provider); }
+          catch (_) { $('login-msg').textContent = '팝업을 허용한 뒤 다시 로그인해 주세요.'; }
+        } else if (e.code !== 'auth/popup-closed-by-user') {
+          $('login-msg').textContent = '로그인하지 못했어요. 인터넷 연결과 Google 계정을 확인해 주세요.';
         }
-      });
+      } finally { this.disabled = false; }
     };
-    $('btn-logout').onclick = function () { auth.signOut(); };
-
+    $('btn-logout').onclick = function () {
+      auth.signOut().catch(() => toast('로그아웃하지 못했어요. 다시 시도해 주세요.'));
+    };
     auth.onAuthStateChanged(function (user) {
-      me = user;
-      if (!user) { stopClassWatch(); curClass = null; show(true); return; }
-      $('me-email').textContent = user.email || '';
-      show(false);
-      loadClasses();
+      if (me) board.update(null);
+      clearClass();
+      me = user && !user.isAnonymous ? user : null;
+      classes = [];
+      renderClassSelect();
+      $('me-email').textContent = me?.email || '';
+      selectTab('students');
+      updateDate(todayKey());
+      show(!me);
+      if (me) loadClasses();
     });
-
-    /* 탭 */
-    document.querySelectorAll('.t-tab').forEach(function (b) {
-      b.onclick = function () {
-        document.querySelectorAll('.t-tab').forEach(function (x) { x.classList.remove('on'); });
-        document.querySelectorAll('.t-pane').forEach(function (x) { x.classList.remove('on'); });
-        b.classList.add('on');
-        $('pane-' + b.dataset.tab).classList.add('on');
-      };
+    all('.t-tab').forEach(b => b.onclick = () => selectTab(b.dataset.tab));
+    all('[data-filter]').forEach(b => b.onclick = function () {
+      filter = b.dataset.filter;
+      renderStudents();
     });
+    $('open-board').onclick = () => { if (curClass) board.show(); };
+    $('td-pin').onclick = () => { if (detailNick) resetPin(detailNick); };
+    $('td-remove').onclick = () => { if (detailNick) removeStudent(detailNick); };
 
     /* 반 */
     $('btn-new-class').onclick = function () {
       $('newclass-name').value = '';
-      $('newclass-modal').hidden = false;
+      $('newclass-msg').textContent = '';
+      $('newclass-modal').showModal();
       setTimeout(function () { $('newclass-name').focus(); }, 30);
     };
-    $('newclass-cancel').onclick = function () { $('newclass-modal').hidden = true; };
+    $('newclass-cancel').onclick = function () { $('newclass-modal').close(); };
     $('newclass-ok').onclick = createClass;
     $('newclass-name').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); createClass(); }
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); createClass(); }
     });
     $('class-select').onchange = function () {
       selectClass(this.value);
     };
     $('btn-copy-code').onclick = function () {
       if (!curClass) return;
-      navigator.clipboard.writeText(curClass.code).then(function () {
-        toast('학급코드를 복사했습니다');
-      });
+      if (!navigator.clipboard) { toast('학급코드를 직접 복사해 주세요.'); return; }
+      navigator.clipboard.writeText(curClass.code).then(() => toast('학급코드를 복사했어요.'))
+        .catch(() => toast('학급코드를 직접 복사해 주세요.'));
     };
 
     /* 학생 — 날짜를 고르면 그 날 기록으로 표·목표 판정이 바뀐다 */
-    selDate = todayKey();
-    $('stu-date').value = todayKey();
-    $('stu-date').max = todayKey();
-    $('stu-date').onchange = function () {
-      selDate = this.value || todayKey();
-      renderStudents();
-    };
-    $('btn-today').onclick = function () {
-      selDate = todayKey();
-      $('stu-date').value = selDate;
-      renderStudents();
-    };
-    $('btn-refresh').onclick = loadStudents;
+    $('stu-date').onchange = function () { updateDate(this.value); };
+    $('btn-today').onclick = () => updateDate(todayKey());
+    $('btn-refresh').onclick = () => curClass ? loadStudents() : loadClasses();
+    function rollDate() {
+      if (todayKey() !== latestDate) updateDate(selDate === latestDate ? todayKey() : selDate);
+    }
+    window.addEventListener('focus', rollDate);
+    setInterval(rollDate, 30000);
 
     /* 반 백업 */
     $('btn-backup').onclick = backupClass;
     $('backup-now').onclick = backupClass;
-    $('backup-later').onclick = function () { $('backup-modal').hidden = true; };
-    $('td-close').onclick = function () { $('stu-modal').hidden = true; };
+    $('backup-later').onclick = function () { $('backup-modal').close(); };
+    $('td-close').onclick = function () { $('stu-modal').close(); };
     $('stu-modal').onclick = function (e) {
-      if (e.target === this) this.hidden = true;
+      if (e.target === this) this.close();
     };
+    $('stu-modal').onclose = () => { detailNick = null; };
 
     /* 목표 */
     $('btn-save-goal').onclick = saveGoal;
 
     /* 게임 설정 */
     $('btn-save-game').onclick = saveGameCfg;
-    document.querySelectorAll('#game-days .chip').forEach(function (b) {
-      b.onclick = function () { b.classList.toggle('sel'); };
+    all('#game-days .chip').forEach(function (b) {
+      b.onclick = function () { b.setAttribute('aria-pressed', b.classList.toggle('sel')); };
     });
 
     /* 그라운드 */
@@ -150,25 +208,31 @@
   /* =========================================================
      반
      ========================================================= */
-  function loadClasses() {
-    db.collection('classes').where('teacherUid', '==', me.uid).get()
-      .then(function (snap) {
-        classes = [];
-        snap.forEach(function (doc) {
-          var d = doc.data();
-          classes.push({ code: doc.id, name: d.name || doc.id, goal: d.goal || null, game: d.game || null });
-        });
-        classes.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-        renderClassSelect();
-        if (classes.length) selectClass(classes[0].code);
-        else {
-          curClass = null;
-          $('class-code').textContent = '------';
-          $('newclass-modal').hidden = false;
-          setTimeout(function () { $('newclass-name').focus(); }, 30);
-        }
-      })
-      .catch(function (e) { toast('반 목록을 읽지 못했습니다: ' + e.message); });
+  async function loadClasses(prefer) {
+    const user = me;
+    if (!user) return;
+    readState = 'loading';
+    renderStudents();
+    try {
+      const snap = await db.collection('classes').where('teacherUid', '==', user.uid).get();
+      if (me !== user) return;
+      classes = snap.docs.map(doc => {
+        const d = doc.data();
+        return { code: doc.id, name: d.name || doc.id, goal: d.goal || null, game: d.game || null };
+      }).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+      renderClassSelect();
+      if (classes.length) selectClass(classes.find(c => c.code === prefer)?.code || classes[0].code);
+      else {
+        clearClass();
+        renderStudents();
+        if (!board.active()) $('btn-new-class').click();
+      }
+    } catch (e) {
+      if (me !== user) return;
+      readState = 'error';
+      renderStudents();
+      toast('반 목록을 읽지 못했어요. 새로고침해 주세요.');
+    }
   }
 
   function renderClassSelect() {
@@ -187,33 +251,36 @@
     return String(100000 + Math.floor(Math.random() * 900000));
   }
 
-  function createClass() {
-    var name = $('newclass-name').value.trim();
-    if (!name) { toast('반 이름을 적어 주세요'); return; }
-    var code = newCode();
-    var ref = db.collection('classes').doc(code);
-    ref.get().then(function (doc) {
-      if (doc.exists) return createClass();       // 코드가 겹치면 다시 뽑는다
-      return ref.set({
-        name: name,
-        teacherUid: me.uid,
-        teacherEmail: me.email || '',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        goal: null
-      }).then(function () {
-        $('newclass-modal').hidden = true;
-        toast('반을 만들었습니다. 학급코드 ' + code);
-        loadClasses();
+  async function createClass() {
+    const user = me, name = $('newclass-name').value.trim();
+    if (!user || $('newclass-ok').disabled) return;
+    if (!name) {
+      $('newclass-name').value = '';
+      $('newclass-name').reportValidity();
+      return;
+    }
+    $('newclass-ok').disabled = true;
+    try {
+      const code = newCode(), ref = db.collection('classes').doc(code);
+      await db.runTransaction(async tx => {
+        if ((await tx.get(ref)).exists) throw new Error('duplicate');
+        if (user !== me) throw new Error('cancel');
+        tx.set(ref, { name, teacherUid: user.uid, teacherEmail: user.email || '',
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(), goal: null });
       });
-    }).catch(function (e) { toast('반을 만들지 못했습니다: ' + e.message); });
+      if (user !== me) return;
+      $('newclass-modal').close();
+      await loadClasses(code);
+      toast('새 반을 만들었어요.');
+    } catch (e) {
+      if (user === me) $('newclass-msg').textContent = '반을 만들지 못했어요. 다시 시도해 주세요.';
+    } finally { $('newclass-ok').disabled = false; }
   }
 
   function selectClass(code) {
-    stopClassWatch();
-    students = [];
-    curClass = null;
-    classes.forEach(function (c) { if (c.code === code) curClass = c; });
-    if (!curClass) return;
+    clearClass();
+    curClass = classes.find(c => c.code === code) || null;
+    if (!curClass) { renderStudents(); return; }
     $('class-select').value = code;
     $('class-code').textContent = code;
     fillGoalForm(curClass.goal);
@@ -234,10 +301,16 @@
 
   function backupClass() {
     if (!curClass) return;
-    db.collection('classes').doc(curClass.code).collection('students').get()
+    const selected = curClass;
+    db.collection('classes').doc(selected.code).collection('students').get({source: 'server'})
       .then(function (snap) {
-        var stus = {};
-        snap.forEach(function (doc) { stus[doc.id] = doc.data(); });
+        if (curClass !== selected || board.active()) return;
+        const stus = Object.create(null);
+        snap.forEach(doc => {
+          const item = doc.data();
+          delete item.pinHash;
+          stus[doc.id] = item;
+        });
         var out = {
           savedAt: new Date().toISOString(),
           classCode: curClass.code, className: curClass.name || '',
@@ -250,25 +323,30 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
         try { localStorage.setItem(BK_KEY + curClass.code, String(Date.now())); } catch (e) { }
-        $('backup-modal').hidden = true;
-        toast('반 전체 기록을 내려받았습니다 (' + Object.keys(stus).length + '명)');
+        $('backup-modal').close();
+        toast('반 전체 기록을 내려받았어요 (' + Object.keys(stus).length + '명)');
       })
-      .catch(function (e) { toast('백업하지 못했습니다: ' + e.message); });
+      .catch(function () {
+        if (curClass !== selected) return;
+        $('backup-modal').close();
+        toast('백업하지 못했어요. 연결을 확인한 뒤 반 백업을 눌러 주세요.');
+      });
   }
 
   /** 반을 열 때 — 백업한 지 이레가 넘었으면 모달을 띄운다 */
   function checkBackupDue() {
-    if (!curClass) return;
+    if (!curClass || board.active() || curClass.reminded) return;
     var last = 0;
     try { last = parseInt(localStorage.getItem(BK_KEY + curClass.code), 10) || 0; } catch (e) { }
     var days = (Date.now() - last) / 86400000;
     if (last && days < 7) return;
+    curClass.reminded = true;
     $('backup-note').textContent =
-      (last ? Math.floor(days) + '일 동안 백업이 없었어요.' : '이 컴퓨터에서 아직 한 번도 백업하지 않았어요.')
-      + ' 학생 기록은 서버에만 있어서, 실수로 지우면 되살릴 수 없어요.'
-      + ' 지금 백업하면 반 전체 기록이 JSON 파일 하나로 컴퓨터에 저장됩니다.';
-    $('backup-modal').hidden = false;
+      (last ? Math.floor(days) + '일 동안 백업하지 않았어요.' : '이 기기에서 아직 반 기록을 백업하지 않았어요.')
+      + ' 학급 기록을 지우면 되돌리기 어려워요. 내려받은 JSON 파일에는 학생별 기록이 있으니 안전하게 보관해 주세요.';
+    $('backup-modal').showModal();
   }
 
   /* =========================================================
@@ -280,24 +358,11 @@
     return typingGoalMet((stu.days || {})[date], curClass && curClass.goal);
   }
 
-  function metGoal(stu) { return metGoalOn(stu, selDate); }
-
-  /** 목표를 못 이룬 이유를 사람 말로 — 마우스를 올리면 보인다 */
-  function goalMissReason(stu) {
-    var g = curClass && curClass.goal;
-    if (!g) return '';
-    var d = (stu.days || {})[selDate];
-    if (!d) {
-      return selDate === todayKey()
-        ? '오늘 연습 기록이 아직 없습니다'
-        : '이 날 연습 기록이 없습니다';
-    }
-    var r = [];
-    var min = Math.round((d.sec || 0) / 60);
-    if (min < (g.min || 0)) r.push('연습 시간 ' + min + '분 (목표 ' + g.min + '분)');
-    if ((d.acc || 0) < (g.acc || 0)) r.push('정확도 ' + (d.acc || 0) + '% (목표 ' + g.acc + '%)');
-    if ((d.cpm || 0) < (g.cpm || 0)) r.push('최고 타수 ' + (d.cpm || 0) + '타 (목표 ' + g.cpm + '타)');
-    return r.join(' · ');
+  function statusOf(s) {
+    const day = s.days?.[selDate], info = typingGoalMet.details(day, curClass.goal);
+    if (!info.active) return { state: 'empty', message: '기록 없음' };
+    if (info.met === null) return { state: 'none', message: '목표 없음' };
+    return { state: info.met ? 'done' : 'help', message: info.met ? '목표 달성' : info.reasons.join(' · ') };
   }
 
   /** 그 날짜 몫의 그라운드 점수를 이미 보냈는가.
@@ -308,98 +373,92 @@
   }
 
   function renderStudents() {
-    var tbody = $('stu-rows');
-    tbody.innerHTML = '';
-    $('stu-empty').style.display = students.length ? 'none' : 'block';
-    $('stu-count').textContent = students.length
-      ? '학생 ' + students.length + '명 · ' + selDate
-        + (selDate === todayKey() ? ' (오늘)' : ' 기록')
-      : '';
+    const counts = { all: students.length, empty: 0, done: 0, help: 0, none: 0 };
+    const rows = students.map(s => {
+      const status = statusOf(s);
+      counts[status.state]++;
+      return { s, ...status };
+    });
+    const today = selDate === todayKey(), ready = readState === 'ready';
+    const g = curClass?.goal;
+    if (curClass) board.update({ date: today ? '오늘' : selDate, goal: g,
+      arrived: counts.all - counts.empty, met: counts.done, ready });
+    if (board.active()) return;
 
-    students.forEach(function (s) {
-      var d = (s.days || {})[selDate] || {};
-      var ok = metGoal(s);
-      var tr = document.createElement('tr');
-
-      function td(html, cls) {
-        var t = document.createElement('td');
-        if (cls) t.className = cls;
-        t.innerHTML = html;
-        return t;
-      }
-      tr.appendChild(td('<b>' + esc(s.nick) + '</b>'));
-      tr.appendChild(td(s.no ? String(s.no) : '-', 'num'));
-      tr.appendChild(td(d.sec ? Math.round(d.sec / 60) + '분 · ' + (d.keys || 0).toLocaleString() + '타' : '-', 'num'));
-      tr.appendChild(td(d.cpm ? d.cpm + '타' : '-', 'num'));
-      tr.appendChild(td(d.acc ? d.acc + '%' : '-', 'num'));
-      tr.appendChild(td(String(s.points || 0), 'num'));
-      tr.appendChild(td('Lv.' + (s.level || 1), 'num'));
-      tr.appendChild(td(villageCell(s), 'num'));
-      var sent = sentOn(s, selDate);
-      tr.appendChild(td(ok === null ? '<span class="goal-no">목표 없음</span>'
-        : ok ? '<span class="goal-ok">✓</span>' + (sent ? ' <span class="gr-sent">보냄</span>' : '')
-          : '<span class="goal-no why" title="' + esc(goalMissReason(s)) + '">아직</span>'));
-
-      var act = document.createElement('td');
-      act.className = 'rowbtns';
-      var pinBtn = document.createElement('button');
-      pinBtn.className = 'btn ghost sm';
-      pinBtn.textContent = '핀 초기화';
-      pinBtn.onclick = function () { resetPin(s.nick); };
-      var delBtn = document.createElement('button');
-      delBtn.className = 'btn ghost sm';
-      delBtn.textContent = '삭제';
-      delBtn.onclick = function () { removeStudent(s.nick); };
-      act.appendChild(pinBtn);
-      act.appendChild(delBtn);
-      tr.appendChild(act);
-
-      // 줄을 누르면 그 학생의 쌓인 기록을 자세히 보여 준다
-      tr.classList.add('clickable');
-      tr.onclick = function (e) {
-        if (e.target.tagName === 'BUTTON') return;
-        openDetail(s);
-      };
-
+    $('open-board').disabled = !curClass;
+    $('btn-save-goal').disabled = !curClass || !!curClass.savingGoal;
+    $('btn-save-game').disabled = !curClass || !!curClass.savingGame;
+    $('btn-copy-code').disabled = $('btn-backup').disabled = !curClass;
+    $('class-select').disabled = !classes.length;
+    if (!curClass) $('btn-save-grownd').disabled = true;
+    $('btn-send-grownd').disabled = !ready || !curClass || !!curClass.sending || receiptState !== 'ready';
+    $('teacher-title').textContent = today ? '오늘의 학급 기록' : selDate + ' 기록';
+    $('history-note').hidden = today;
+    $('history-note').textContent = today ? '' : '지난 기록은 현재 목표와 비교해요. 실제 지급 내역은 학생별 상세에서 확인해 주세요.';
+    $('goal-now').textContent = g ? typingGoalMet.describe(g) : '없음';
+    const game = curClass?.game;
+    $('game-now').textContent = !curClass ? '' : game?.on === false ? '닫힘' :
+      game?.days?.length || game?.from ? '시간 지정' : '항상 열림';
+    $('stu-count').textContent = ({
+      loading: curClass ? '기록 확인 중' : '학급 확인 중',
+      cached: '기기에 남은 기록 · 연결 확인 중',
+      error: '연결 확인 필요',
+      ready: lastRead + ' 확인 · 기록 도착 ' + (counts.all - counts.empty) + '명'
+    })[readState] || '';
+    if (!g && (filter === 'done' || filter === 'help')) filter = 'all';
+    all('[data-filter]').forEach(b => {
+      const k = b.dataset.filter;
+      b.classList.toggle('selected', k === filter);
+      b.setAttribute('aria-pressed', k === filter);
+      b.disabled = !g && (k === 'help' || k === 'done');
+      b.querySelector('b').textContent = b.disabled || !['ready', 'cached'].includes(readState) ? '—' : counts[k];
+    });
+    const tbody = $('stu-rows');
+    tbody.replaceChildren();
+    const visible = rows.filter(row => filter === 'all' || row.state === filter);
+    $('stu-empty').hidden = visible.length > 0;
+    $('stu-empty').textContent = readState === 'loading' ? '잠시만 기다려 주세요.' :
+      readState === 'error' || readState === 'cached' ? '기록을 확인하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.' :
+      !curClass ? '새 반을 만들면 학생 기록을 볼 수 있어요.' :
+      !students.length ? '아직 연결한 학생이 없어요. 학생에게 학급코드를 알려 주세요.' : '이 조건에 맞는 학생이 없어요.';
+    visible.forEach(({s, state, message}) => {
+      const day = s.days?.[selDate] || {}, active = state !== 'empty';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<th scope="row"><button class="row-name"><span class="num">${esc(s.no || '—')}</span>${esc(s.nick)}</button></th>
+        <td data-label="연습 시간">${active ? fmtMin(day.sec) : '—'}</td>
+        <td data-label="정확도">${active && day.acc != null ? esc(day.acc) + '%' : '—'}</td>
+        <td data-label="최고 타수">${active && day.cpm ? esc(day.cpm) + '타' : '—'}</td>
+        <td class="status-cell ${state}">${state === 'done' ? UI.icon('circle', 20) : ''}${esc(message)}</td>
+        <td><button class="iconbtn" aria-label="${esc(s.nick)} 상세">${UI.icon('right')}</button></td>`;
+      tr.onclick = () => openDetail(s);
       tbody.appendChild(tr);
     });
+    if ($('stu-modal').open) {
+      const current = students.find(s => s.nick === detailNick);
+      if (current) openDetail(current);
+      else $('stu-modal').close();
+    }
   }
 
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
+  function esc(value) { return UI.esc(value); }
 
   /* =========================================================
      내 마을 — 학생이 이번 시즌에 얼마나 모았는지
      마을은 3개월마다 새로 시작한다. 시즌 포인트만 리셋되고
      평생 누적 포인트·레벨은 그대로 남는다.
      ========================================================= */
-  /** 그 학생의 이번 시즌 포인트.
-      아직 새 버전으로 접속하지 않은 학생은 서버에 season 이 없다.
-      그때는 평생 누적을 쓴다 — 접속하는 순간 그 값을 시즌 시작값으로
-      물려받게 돼 있어서(village.js), 교사가 미리 봐도 같은 값이 나온다. */
   function seasonPoints(s) {
-    return (s.season && s.season.sp) || s.points || 0;
-  }
-
-  function villageCell(s) {
-    if (!window.VILLAGE) return '-';
-    var sp = seasonPoints(s);
-    if (!sp) return '<span class="dim">-</span>';
-    var v = VILLAGE.summary(sp);
-    return '<span title="' + esc(v.chapter + '장 ' + v.chapterName + ' · 시즌 ' + sp + 'P') + '">'
-      + v.chapter + '장 ' + v.got + '/' + v.total + '</span>';
+    return LEARNING.seasonPoints(s, VILLAGE.seasonOf().key);
   }
 
   /** 학생 상세 안의 마을 칸 */
   function villageDetail(s) {
     if (!window.VILLAGE) return '';
-    var se = s.season || null;
     var sp = seasonPoints(s);
     var v = VILLAGE.summary(sp);
 
-    var h = '<h4 class="td-h">내 마을 · ' + esc((se && se.label) || VILLAGE.seasonOf().label)
-      + ' <span class="dim">(3개월마다 마을만 새로 시작합니다. 누적 포인트·레벨은 남습니다)</span></h4>';
+    var h = '<h4 class="td-h">내 마을 · ' + esc(VILLAGE.seasonOf().label)
+      + ' <span class="dim">(3개월마다 마을을 새로 시작해요. 누적 포인트와 레벨은 유지해요)</span></h4>';
     h += '<div class="td-cards">' +
       tdCard('시즌 포인트', sp + 'P', '평생 ' + (s.points || 0) + 'P') +
       tdCard('모은 것', v.got + ' / ' + v.total + '개', v.chapter + '장 ' + v.chapterName) +
@@ -426,7 +485,7 @@
     if (pk.length) {
       h += '<p class="t-note">지난 시즌 — ' + pk.map(function (k) {
         var o = s.past[k], pv = VILLAGE.summary(o.sp || 0);
-        return esc(o.label || k) + ' ' + (o.sp || 0) + 'P (' + pv.got + '/' + pv.total + '개)';
+        return esc(o.label || k) + ' ' + esc(o.sp || 0) + 'P (' + pv.got + '/' + pv.total + '개)';
       }).join('   ·   ') + '</p>';
     }
     return h;
@@ -436,25 +495,32 @@
      초기화는 해시를 빈 값으로 두는 것 — 그러면 다음에 넣은 핀이 새 핀이 된다.
      아직 예전 구조에 머무는 학생은 본문에도 핀이 남아 있어 둘 다 비운다. */
   function resetPin(nick) {
-    if (!confirm(nick + ' 학생의 핀 번호를 초기화할까요?\n다음 로그인 때 새 핀을 정하게 됩니다.')) return;
-    var ref = db.collection('classes').doc(curClass.code).collection('students').doc(nick);
-    ref.collection('auth').doc('pin').set({ pinHash: '', ownerUid: null }, { merge: true })
-      .then(function () {
-        return ref.update({ pinHash: '' }).catch(function () { /* 새 구조면 본문에 없다 */ });
-      })
-      .then(function () { toast('핀을 초기화했습니다'); loadStudents(); })
-      .catch(function (e) { toast('실패: ' + e.message); });
+    if (!confirm(nick + ' 학생의 핀 번호를 초기화할까요?\n다음에 로그인할 때 새 핀을 정해야 해요.')) return;
+    const ref = db.collection('classes').doc(curClass.code).collection('students').doc(nick);
+    const batch = db.batch();
+    batch.set(ref.collection('auth').doc('pin'), { pinHash: '', ownerUid: null }, { merge: true });
+    batch.update(ref, { pinHash: firebase.firestore.FieldValue.delete() });
+    manageStudent(batch, '핀을 초기화했어요.');
   }
 
   function removeStudent(nick) {
-    if (!confirm(nick + ' 학생을 반에서 삭제할까요?\n서버의 기록이 지워집니다. (학생 컴퓨터의 기록은 남습니다)')) return;
-    // 핀 하위 문서는 따로 지워야 한다 — Firestore 는 하위 문서를 함께 지우지 않는다
-    db.collection('classes').doc(curClass.code).collection('students').doc(nick)
-      .collection('auth').doc('pin').delete().catch(function () { });
-    db.collection('classes').doc(curClass.code).collection('students').doc(nick)
-      .delete()
-      .then(function () { toast('삭제했습니다'); loadStudents(); })
-      .catch(function (e) { toast('실패: ' + e.message); });
+    if (!confirm(nick + ' 학생을 반에서 삭제할까요?\n서버에 저장한 기록은 지우면 되돌릴 수 없어요. 학생 기기의 기록은 그대로 남아요.')) return;
+    const ref = db.collection('classes').doc(curClass.code).collection('students').doc(nick);
+    const batch = db.batch();
+    batch.delete(ref.collection('auth').doc('pin'));
+    batch.delete(ref);
+    manageStudent(batch, '학생을 학급에서 삭제했어요.');
+  }
+
+  async function manageStudent(batch, message) {
+    const selected = curClass;
+    $('stu-modal').close();
+    try {
+      await batch.commit();
+      if (curClass === selected) toast(message);
+    } catch (e) {
+      if (curClass === selected) toast('변경하지 못했어요. 인터넷 연결과 권한을 확인해 주세요.');
+    }
   }
 
   /* =========================================================
@@ -465,26 +531,41 @@
     long: '긴 글', game: '타자 게임'
   };
 
-  function fmtMin(sec) {
-    if (sec < 60) return sec + '초';
-    var m = Math.floor(sec / 60), s = sec % 60;
-    return m + '분' + (s ? ' ' + s + '초' : '');
-  }
+  function fmtMin(sec) { return typingGoalMet.time(sec); }
 
   function tdCard(k, v, sub) {
-    return '<div class="td-card"><div class="k">' + k + '</div>' +
-      '<div class="v">' + v + '</div><div class="s">' + (sub || '') + '</div></div>';
+    return `<div class="td-card"><div class="k">${esc(k)}</div>
+      <div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`;
+  }
+
+  function receiptOn(s, date) {
+    return receipts.find(r => r.date === date && +r.no === +s.no);
+  }
+
+  function receiptText(s) {
+    if (sentOn(s, selDate)) return '지급 완료';
+    if (!s.no) return '출석번호 없음';
+    if (receiptState !== 'ready') return '지급 내역 확인 필요';
+    const item = receiptOn(s, selDate);
+    return item ? { sending: '처리 중', unknown: '거래 내역 확인 필요', rejected: '미지급 · 설정 확인',
+      retry: '다시 시도할 예정' }[item.status] : '지급 기록 없음';
   }
 
   function openDetail(s) {
+    detailNick = s.nick;
     var days = s.days || {};
-    var dates = Object.keys(days).sort();
+    var dates = Object.keys(days).filter(k => /^\d{4}-\d\d-\d\d$/.test(k) && days[k]).sort();
     $('td-title').textContent = s.nick + (s.no ? ' · ' + s.no + '번' : '')
       + ' · ' + (s.points || 0) + 'P · Lv.' + (s.level || 1);
 
-    var h = villageDetail(s);
+    const day = days[selDate], status = statusOf(s);
+    var h = `<div class="detail-status"><b>${esc(selDate)} · ${esc(status.message)}</b>
+      <span>그라운드 · ${esc(receiptText(s))}</span></div>
+      <p class="t-note">${day ? fmtMin(day.sec) + ' · ' + esc(day.acc || 0) + '% · 최고 ' + esc(day.cpm || 0) + '타' : '연습 기록 없음'}
+      ${curClass.goal ? ' / 현재 목표 ' + esc(typingGoalMet.describe(curClass.goal)) : ''}</p>`;
+    h += villageDetail(s);
     if (!dates.length) {
-      h += '<p class="t-empty" style="display:block">아직 서버에 쌓인 연습 기록이 없습니다.</p>';
+      h += '<p class="t-empty" style="display:block">아직 반에 도착한 기록이 없어요.</p>';
     } else {
       var totSec = 0, totKeys = 0, best = 0;
       dates.forEach(function (k) {
@@ -510,7 +591,7 @@
         var c = days[k].cpm || 0;
         var pct = Math.round(c / maxC * 100);
         h += '<div class="bar' + (k === todayKey() ? ' now' : '') + '">' +
-          '<div class="bv">' + c + '</div>' +
+          '<div class="bv">' + esc(c) + '</div>' +
           '<div class="bcol"><i style="height:' + Math.max(pct, 4) + '%"></i></div>' +
           '<div class="bd">' + k.slice(5).replace('-', '/') + '</div></div>';
       });
@@ -523,17 +604,14 @@
       dates.slice(-10).reverse().forEach(function (k) {
         var d = days[k];
         h += '<tr><td>' + k + '</td>' +
-          '<td>' + Math.round((d.sec || 0) / 60) + '분 · ' + (d.keys || 0).toLocaleString() + '타</td>' +
-          '<td>' + (d.cpm || 0) + '타</td><td>' + (d.acc || 0) + '%</td>' +
-          '<td>' + (d.err || 0) + '번</td></tr>';
+          '<td>' + fmtMin(d.sec) + ' · ' + esc((d.keys || 0).toLocaleString()) + '타</td>' +
+          '<td>' + esc(d.cpm || 0) + '타</td><td>' + esc(d.acc || 0) + '%</td>' +
+          '<td>' + esc(d.err || 0) + '번</td></tr>';
       });
       h += '</tbody></table>';
 
-      /* 상세(무엇을 했나·단계별·틀린 자리) — 상세가 올라온 가장 최근 날 */
-      var dk = null;
-      for (var i = dates.length - 1; i >= 0; i--) {
-        if (days[dates[i]].modes) { dk = dates[i]; break; }
-      }
+      /* 다른 날의 오타를 현재 날짜의 기록으로 오해하지 않도록 날짜를 표시한다. */
+      const dk = days[selDate]?.modes ? selDate : [...dates].reverse().find(date => days[date].modes);
       if (dk) {
         var d2 = days[dk];
         h += '<h4 class="td-h">' + dk + ' 자세히</h4>';
@@ -541,7 +619,7 @@
 
         var mh = '';
         for (var m in d2.modes) {
-          mh += '<li><b>' + (MODE_LABEL[m] || m) + '</b><span>' + d2.modes[m] + '번</span></li>';
+          mh += '<li><b>' + esc(MODE_LABEL[m] || m) + '</b><span>' + esc(d2.modes[m]) + '번</span></li>';
         }
         h += '<div class="td-box"><h5>한 것</h5>' +
           (mh ? '<ul class="td-did">' + mh + '</ul>' : '<p class="dim">기록 없음</p>') + '</div>';
@@ -550,26 +628,28 @@
         var lvs = Object.keys(d2.byLevel || {}).sort(function (a, b) { return a - b; });
         lvs.forEach(function (lv) {
           var b = d2.byLevel[lv];
-          lh += '<li><b>' + lv + '단계</b><span>' + b.n + '번 · ' + b.cpm + '타 · ' + b.acc + '%</span></li>';
+          lh += '<li><b>' + esc(lv) + '단계</b><span>' + esc(b.n) + '번 · ' + esc(b.cpm) + '타 · ' + esc(b.acc) + '%</span></li>';
         });
         h += '<div class="td-box"><h5>단계별</h5>' +
           (lh ? '<ul class="td-did">' + lh + '</ul>' : '<p class="dim">기록 없음</p>') + '</div>';
 
         var xh = '';
         (d2.miss || []).forEach(function (t) {
-          xh += '<li><b>' + esc(t.jamo) + '</b><span>' + esc(t.finger) + ' · ' + t.count + '번</span></li>';
+          xh += '<li><b>' + esc(t.jamo) + '</b><span>' + esc(t.finger) + ' · ' + esc(t.count) + '번</span></li>';
         });
         h += '<div class="td-box"><h5>자주 틀린 자리</h5>' +
           (xh ? '<ul class="td-did">' + xh + '</ul>' : '<p class="dim">눈에 띄는 것 없음</p>') + '</div>';
 
         h += '</div>';
       } else {
-        h += '<p class="t-note">무엇을 연습했는지·자주 틀린 자리 같은 상세는 학생이 새 버전으로 연습한 날부터 보입니다.</p>';
+        h += '<p class="t-note">연습 종류와 자주 틀린 자리는 해당 항목을 기록한 날부터 볼 수 있어요.</p>';
       }
     }
 
+    const scroll = $('stu-modal').open ? $('td-body').scrollTop : 0;
     $('td-body').innerHTML = h;
-    $('stu-modal').hidden = false;
+    $('td-body').scrollTop = scroll;
+    if (!$('stu-modal').open) $('stu-modal').showModal();
   }
 
   /* =========================================================
@@ -582,12 +662,14 @@
     $('goal-cpm').value = (g && g.cpm != null) ? g.cpm : 0;
     $('goal-points').value = (g && g.points != null) ? g.points : 10;
     $('goal-saved').textContent = g
-      ? '목표가 저장돼 있습니다. 바꿀 때까지 매일 적용됩니다.'
-      : '아직 목표가 없습니다.';
+      ? '저장한 목표를 불러왔어요.'
+      : '아직 목표를 정하지 않았어요.';
   }
 
   function saveGoal() {
-    if (!curClass) return;
+    const selected = curClass;
+    if (!selected || selected.savingGoal) return;
+    for (const input of all('#pane-goal input')) if (!input.reportValidity()) return;
     var goal = {
       text: $('goal-text').value.trim(),
       min: Math.max(0, $('goal-min').value | 0),
@@ -595,15 +677,24 @@
       cpm: Math.max(0, $('goal-cpm').value | 0),
       points: Math.max(1, Math.min(100, $('goal-points').value | 0))
     };
-    db.collection('classes').doc(curClass.code).update({ goal: goal })
+    selected.savingGoal = true;
+    $('btn-save-goal').disabled = true;
+    $('goal-saved').textContent = '저장 중';
+    db.collection('classes').doc(selected.code).update({ goal })
       .then(function () {
-        curClass.goal = goal;
-        checkToday(curClass.code);
-        $('goal-saved').textContent = '저장했습니다. 바꿀 때까지 매일 적용됩니다.';
-        toast('목표를 저장했습니다');
-        renderStudents();
+        selected.goal = goal;
+        if (!me || !classes.includes(selected)) return;
+        checkToday(selected.code);
+        if (curClass !== selected) return;
+        $('goal-saved').textContent = '저장했어요. 다음에 바꿀 때까지 매일 적용해요.';
       })
-      .catch(function (e) { toast('저장 실패: ' + e.message); });
+      .catch(() => {
+        if (curClass === selected) $('goal-saved').textContent = '저장하지 못했어요. 연결을 확인해 주세요.';
+      })
+      .finally(() => {
+        selected.savingGoal = false;
+        if (curClass === selected) renderStudents();
+      });
   }
 
   /* =========================================================
@@ -611,19 +702,20 @@
      ========================================================= */
   function fillGameForm(g) {
     $('game-on').checked = g ? g.on !== false : true;
-    document.querySelectorAll('#game-days .chip').forEach(function (b) {
+    all('#game-days .chip').forEach(function (b) {
       var day = Number(b.dataset.day);
-      b.classList.toggle('sel', !!(g && g.days && g.days.indexOf(day) >= 0));
+      b.setAttribute('aria-pressed', b.classList.toggle('sel', !!g?.days?.includes(day)));
     });
     $('game-from').value = (g && g.from) || '';
     $('game-to').value = (g && g.to) || '';
-    $('game-saved').textContent = g ? '저장된 설정이 있습니다.' : '아직 설정이 없습니다 (항상 열림).';
+    $('game-saved').textContent = g ? '저장한 설정을 불러왔어요.' : '시간을 정하지 않아 항상 열려 있어요.';
   }
 
   function saveGameCfg() {
-    if (!curClass) return;
+    const selected = curClass;
+    if (!selected || selected.savingGame) return;
     var days = [];
-    document.querySelectorAll('#game-days .chip.sel').forEach(function (b) {
+    all('#game-days .chip.sel').forEach(function (b) {
       days.push(Number(b.dataset.day));
     });
     var from = $('game-from').value, to = $('game-to').value;
@@ -632,17 +724,25 @@
       return;
     }
     if (from && to && from >= to) {
-      toast('여는 시간이 닫는 시간보다 빨라야 합니다');
+      toast('여는 시간이 닫는 시간보다 빨라야 해요.');
       return;
     }
     var game = { on: $('game-on').checked, days: days, from: from, to: to };
-    db.collection('classes').doc(curClass.code).update({ game: game })
+    selected.savingGame = true;
+    $('btn-save-game').disabled = true;
+    $('game-saved').textContent = '저장 중';
+    db.collection('classes').doc(selected.code).update({ game })
       .then(function () {
-        curClass.game = game;
-        $('game-saved').textContent = '저장했습니다. 학생 화면에 1분 안에 적용됩니다.';
-        toast('게임 설정을 저장했습니다');
+        selected.game = game;
+        if (curClass === selected) $('game-saved').textContent = '저장했어요. 다음 게임을 시작할 때부터 적용해요.';
       })
-      .catch(function (e) { toast('저장 실패: ' + e.message); });
+      .catch(() => {
+        if (curClass === selected) $('game-saved').textContent = '저장하지 못했어요. 연결을 확인해 주세요.';
+      })
+      .finally(() => {
+        selected.savingGame = false;
+        if (curClass === selected) renderStudents();
+      });
   }
 
   /* 그라운드 설정은 담당 교사와 지급 서버만 읽는다. */
@@ -669,27 +769,38 @@
   }
 
   function stopClassWatch() {
+    watchId++;
     if (stopStudents) stopStudents();
     if (stopReceipts) stopReceipts();
     stopStudents = stopReceipts = null;
   }
 
   function watchStudents() {
-    var selected = curClass;
+    const selected = curClass;
     if (!selected) return;
+    const id = ++watchId;
     if (stopStudents) stopStudents();
+    readState = 'loading';
+    renderStudents();
     stopStudents = db.collection('classes').doc(selected.code).collection('students')
-      .onSnapshot(function (snap) {
-        if (curClass !== selected || !me) return;
+      .onSnapshot({ includeMetadataChanges: true }, function (snap) {
+        if (curClass !== selected || !me || id !== watchId) return;
+        readState = snap.metadata.fromCache || snap.metadata.hasPendingWrites ? 'cached' : 'ready';
+        lastRead = new Date().toTimeString().slice(0, 5);
         students = snap.docs.map(function (doc) {
-          var student = scrubStudent(doc.data());
+          const student = scrubStudent(doc.data());
           student.nick = doc.id;
           return student;
         }).sort(function (a, b) {
-          return (a.no || 999) - (b.no || 999) || a.nick.localeCompare(b.nick);
+          return (a.no || 999) - (b.no || 999) || a.nick.localeCompare(b.nick, 'ko');
         });
         renderStudents();
-      }, function (e) { toast('학생 현황을 읽지 못했습니다. ' + e.message); });
+      }, function () {
+        if (curClass !== selected || !me || id !== watchId) return;
+        readState = 'error';
+        students = [];
+        renderStudents();
+      });
   }
 
   async function loadGrowndCfg() {
@@ -700,11 +811,19 @@
     $('gr-saved').textContent = '설정을 읽는 중…';
     $('btn-save-grownd').disabled = true;
     $('gr-issues').replaceChildren();
+    receiptState = 'loading';
     stopReceipts = ref.collection('growndRewards').where('status', 'in', ['sending','unknown','rejected','retry'])
-      .onSnapshot(function (snap) {
-        if (curClass === selected && me) renderRewardIssues(selected.code, snap.docs);
+      .onSnapshot({ includeMetadataChanges: true }, function (snap) {
+        if (curClass !== selected || !me) return;
+        receiptState = snap.metadata.fromCache ? 'cached' : 'ready';
+        receipts = snap.docs.map(doc => doc.data());
+        renderRewardIssues(selected.code, snap.docs);
+        renderStudents();
       }, function () {
-        if (curClass === selected) $('gr-result').textContent = '지급 내역을 읽지 못했습니다. 새로고침해 주세요.';
+        if (curClass !== selected) return;
+        receiptState = 'error';
+        $('gr-result').textContent = '지급 내역을 읽지 못했어요. 페이지를 새로고침해 주세요.';
+        renderStudents();
       });
     try {
       var snap = await ref.collection('integrations').doc('grownd').get({ source: 'server' });
@@ -720,7 +839,7 @@
         : cfg.apiKey ? '이 기기의 기존 설정을 불러왔어요. 학급에 한 번 저장해 주세요.' : '아직 연결하지 않았어요.';
       $('btn-save-grownd').disabled = false;
     } catch (e) {
-      if (curClass === selected) $('gr-saved').textContent = '설정을 읽지 못했습니다. 새로고침해 주세요.';
+      if (curClass === selected) $('gr-saved').textContent = '설정을 읽지 못했어요. 새로고침해 주세요.';
     }
   }
 
@@ -735,9 +854,9 @@
       await db.collection('classes').doc(selected.code).collection('integrations').doc('grownd').set(cfg);
       if (cfg.mode === 'auto') checkToday(selected.code);
       try { localStorage.removeItem('grownd_' + selected.code); } catch (e) {}
-      if (curClass === selected) $('gr-saved').textContent = cfg.mode === 'auto' ? '저장했어요. 자동 지급 중입니다.' : '저장했어요. 수동 지급 중입니다.';
+      if (curClass === selected) $('gr-saved').textContent = cfg.mode === 'auto' ? '저장했어요. 자동으로 보내요.' : '저장했어요. 버튼을 눌러 보내세요.';
     } catch (e) {
-      if (curClass === selected) $('gr-saved').textContent = '저장하지 못했습니다. ' + e.message;
+      if (curClass === selected) $('gr-saved').textContent = '저장하지 못했어요. 연결과 입력한 설정을 확인해 주세요.';
     } finally { if (curClass === selected) $('btn-save-grownd').disabled = false; }
   }
 
@@ -757,10 +876,10 @@
           button.className = 'btn ghost sm';
           button.textContent = decision === 'paid' ? '지급 확인' : '미지급 확인';
           button.onclick = async function () {
-            if (!confirm('그라운드에서 해당 날짜와 학생의 내역을 확인했나요? ' + button.textContent + '으로 기록합니다.')) return;
+            if (!confirm('그라운드에서 해당 날짜와 학생의 내역을 확인했나요? ' + button.textContent + '으로 기록해요.')) return;
             try {
               await rewardCall({ code: code, receipt: doc.id, attempt: item.attempt, decision: decision });
-              toast(decision === 'paid' ? '지급 완료로 표시했습니다.' : '해당 날짜를 선택해 다시 지급할 수 있어요.');
+              toast(decision === 'paid' ? '지급 완료로 표시했어요.' : '해당 날짜를 선택해 다시 지급할 수 있어요.');
             } catch (e) { toast(e.message); }
           };
           row.appendChild(button);
@@ -772,12 +891,21 @@
 
   async function sendGrowndPoints() {
     var selected = curClass, date = selDate;
-    if (!selected || !selected.goal) { toast('먼저 활동 목표를 저장해 주세요.'); return; }
-    var targets = students.filter(s => s.no && metGoalOn(s, date) && !sentOn(s, date));
-    if (!targets.length) { $('gr-result').textContent = date + '에 추가로 지급할 학생이 없습니다.'; return; }
-    if (!confirm(date + ' 목표 달성 학생 ' + targets.length + '명의 지급 내역을 확인하고 ' + selected.goal.points + '점씩 보낼까요?')) return;
+    if (!selected?.goal) { toast('먼저 활동 목표를 저장해 주세요.'); return; }
+    if (selected.sending || readState !== 'ready' || receiptState !== 'ready') return;
+    const waiting = s => ['unknown', 'sending'].includes(receiptOn(s, date)?.status);
+    const eligible = students.filter(s => s.no && metGoalOn(s, date) && !sentOn(s, date));
+    const targets = eligible.filter(s => !waiting(s));
+    const held = eligible.length - targets.length;
+    const note = held ? '처리 중이거나 거래 내역 확인이 필요한 ' + held + '명은 제외했어요.' : '';
+    if (!targets.length) {
+      $('gr-result').textContent = date + '에 새로 지급할 학생이 없어요. ' + note;
+      return;
+    }
+    if (!confirm(date + ' 목표 달성 학생 ' + targets.length + '명에게 ' + selected.goal.points + '점씩 보낼까요?' +
+        (note ? '\n' + note : ''))) return;
     var btn = $('btn-send-grownd');
-    btn.disabled = true;
+    btn.disabled = selected.sending = true;
     var done = 0, messages = [];
     var labels = { unknown: '지급 내역 확인 필요', sending: '처리 중', retry: '잠시 후 재시도',
       rejected: '연동 설정 확인', disabled: '연동 설정 필요', ineligible: '목표 미달', 'no-number': '출석번호 없음',
@@ -785,14 +913,22 @@
     try {
       for (var s of targets) {
         if (curClass !== selected || !me) break;
+        if (receiptState !== 'ready' || readState !== 'ready') {
+          messages.push('연결을 확인한 뒤 지급 내역을 다시 살펴보세요.');
+          break;
+        }
+        if (waiting(s)) { messages.push(s.no + '번 지급 내역 확인 필요'); continue; }
         var result = await rewardCall({ code: selected.code, nick: s.nick, date: date });
         if (result.data.status === 'sent') done++;
         else messages.push(s.no + '번 ' + (labels[result.data.status] || '확인 필요'));
       }
     } catch (e) { messages.push(e.message); }
     finally {
-      btn.disabled = false;
-      if (curClass === selected) $('gr-result').textContent = date + ' 지급 완료 ' + done + '명. ' + messages.join(' · ');
+      selected.sending = false;
+      if (curClass === selected) {
+        if (date === selDate) $('gr-result').textContent = date + ' 지급 완료 ' + done + '명. ' + [note, ...messages].filter(Boolean).join(' · ');
+        renderStudents();
+      }
     }
   }
 

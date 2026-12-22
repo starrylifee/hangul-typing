@@ -2,6 +2,14 @@
 .env*
 *.log
 tests/
+out/
+docs/
+DESIGN.md
+README.md
+holidaytest.html
+og-old.png
+game_vibe/png_*/
+game_vibe/*_corner.png
 node_modules/
 firestore.rules
 .firebaserc

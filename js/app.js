@@ -19,9 +19,8 @@ var APP = (function () {
      이보다 큰 값은 실력이 아니라 계산이 튄 것으로 본다.
      ("1" 한 글자짜리 지문을 붙여넣어 1ms 만에 끝내면 60000타가 나왔다) */
   var MAX_CPM = 1000;
-  var MIN_KEYS = 30;      // 이보다 적게 친 세션은 기록으로 남기지 않는다
-  var MIN_MS = 3000;      // 3초도 안 걸린 세션도 마찬가지
-
+  var saved = true;
+  var choice = null, lastResult = null, profileVersion = 0;
   var rec = load();
 
   function blank() {
@@ -34,6 +33,7 @@ var APP = (function () {
       var raw = localStorage.getItem(STORE_KEY);
       r = raw ? JSON.parse(raw) : blank();
     } catch (e) { r = blank(); }
+    if (!r || typeof r !== 'object' || Array.isArray(r)) r = blank();
     // 예전 버전 기록에 없던 칸 채우기
     var b = blank();
     for (var k in b) if (r[k] === undefined) r[k] = b[k];
@@ -80,17 +80,16 @@ var APP = (function () {
     return d;
   }
 
-  /** 어떤 자리(키)를 틀렸는지 누적 */
-  function recordMiss(key) {
-    if (!key || key === ' ') return;
-    var d = dayLog();
-    d.miss[key] = (d.miss[key] || 0) + 1;
+  // 하루 오타에는 기록 대상인 정규 회차만 한 번에 더한다.
+  function commitMiss(miss) {
+    var counts = dayLog().miss;
+    Object.keys(miss).forEach(function (k) { counts[k] = (counts[k] || 0) + miss[k]; });
   }
 
   function logPractice(entry) {
     dayLog().practice.push(entry);
     save();
-    if (window.CLOUD) CLOUD.onActivity('practice', entry);
+    return window.CLOUD ? CLOUD.onActivity('practice', entry) || 0 : 0;
   }
 
   function logGame(entry) {
@@ -99,7 +98,9 @@ var APP = (function () {
     if (window.CLOUD) CLOUD.onActivity('game', entry);
   }
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(rec)); } catch (e) { }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(rec)); saved = true; }
+    catch (e) { saved = false; }
+    return saved;
   }
 
   /* ---------- 학생별 기록 보관 ----------
@@ -107,16 +108,32 @@ var APP = (function () {
      지금 기록을 이름표를 붙여 보관해 두고 그 학생 것을 꺼내 온다. */
   var PROFILE_PREFIX = 'hangul_typing_profile_';
 
+  // 이름표는 예전 저장소를 유지한다. 서로 다른 반에서 같은 별명을 쓸 때만 별도 보관한다.
+  const classOf = p => (p?.cloud || p?.cloudLast)?.code || '';
+  const classKey = (name, code) => 'hangul_typing_class_' + code + '_' + name;
   function stashCurrent() {
-    if (!rec.name) return;
-    try { localStorage.setItem(PROFILE_PREFIX + rec.name, JSON.stringify(rec)); } catch (e) { }
-  }
-  function loadProfile(name) {
+    if (!rec.name) return true;
     try {
-      var raw = localStorage.getItem(PROFILE_PREFIX + name);
-      return raw ? JSON.parse(raw) : null;
+      const previous = loadProfile(rec.name);
+      const code = classOf(previous);
+      if (code && code !== classOf(rec)) {
+        localStorage.setItem(classKey(rec.name, code), JSON.stringify(previous));
+      }
+      localStorage.setItem(PROFILE_PREFIX + rec.name, JSON.stringify(rec));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function loadProfile(name, code) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(PROFILE_PREFIX + name) || 'null');
+      if (!code || classOf(stored) === code) return stored;
+      const other = JSON.parse(localStorage.getItem(classKey(name, code)) || 'null');
+      if (other && classOf(other) === code) return other;
+      return classOf(stored) ? null : stored;
     } catch (e) { return null; }
   }
+
   /** 이 컴퓨터에 보관된 학생 이름들 (지금 쓰는 이름 포함) */
   function profileNames() {
     var out = [];
@@ -145,23 +162,38 @@ var APP = (function () {
   }
 
   /** 학생을 바꾼다. 이 컴퓨터에 보관된 그 학생 기록이 있으면 되살린다. */
-  function switchStudent(name) {
+  function switchStudent(name, code) {
     name = (name || '').trim();
     if (!name) return null;
-    if (name === rec.name) { save(); return { same: true, restored: false }; }
-    stashCurrent();
-    var p = loadProfile(name);
+    if (name === rec.name && (!code || !classOf(rec) || code === classOf(rec))) { save(); return { same: true, restored: false }; }
+    if (!stashCurrent()) throw new Error('현재 이름표를 저장할 수 없어요. 저장 공간을 확인해 주세요.');
+    var p = loadProfile(name, code);
     if (p) replaceRec(p);                  // 보관해 둔 그 학생 기록 복원
     else if (rec.name) replaceRec(null);   // 다른 학생이 쓰던 자리 → 새로 시작
     // 이름이 없던 기록은 이 학생 것으로 보고 그대로 잇는다
     rec.name = name;
+    // 이름표만으로 이전 학생의 학급 연결을 되살리지 않는다.
+    if (rec.cloud) { rec.cloudLast = rec.cloud; delete rec.cloud; }
+    profileChanged();
     save();
     renderHome();
-    /* 되살린 프로필은 과거 시점일 수 있다 — 서버가 더 앞서 있으면 따라잡는다.
-       (이름을 바꿔 적어 옛 서랍이 깨어나면 마을·포인트가 되감기던 사고 방지) */
-    if (p && p.cloud && window.CLOUD && CLOUD.refresh) CLOUD.refresh();
     return { same: false, restored: !!p };
   }
+
+  function profileChanged() {
+    profileVersion++;
+    choice = null;
+    lastResult = null;
+    if (window.REPORT) REPORT.resetComment();
+    if (window.CLOUD) CLOUD.reset();
+    if (window.RANK) RANK.reset();
+    ['vg-journey-list', 'vg-journey-head', 'home-review', 'post-name', 'post-scene'].forEach(id => $(id)?.replaceChildren());
+    if (window.VILLAGE && VILLAGE.resetView) VILLAGE.resetView();
+    $('result-body').replaceChildren();
+    $('report-body').replaceChildren();
+    $('paste-area').value = '';
+  }
+
   function bestOf(key) { return rec.best[key] || null; }
   function putBest(key, cpm, acc) {
     var cur = rec.best[key];
@@ -170,55 +202,58 @@ var APP = (function () {
     save();
     return isNew;
   }
-  function bestByMode(mode) {
-    var m = 0;
-    for (var k in rec.best) {
-      if (k.indexOf(mode + '_') === 0 && rec.best[k].cpm > m) m = rec.best[k].cpm;
-    }
-    return m;
+  /* 목록 주소는 공유할 수 있다. 연습과 결과는 현재 탭에서만 유지한다. */
+  var cur = 'home', viewId = 0;
+  var ROUTED = ['home', 'studentsel', 'gamesel', 'report', 'village', 'long'];
+  var routes = { home: '연습', studentsel: '학생 작품관', gamesel: '타자 게임', report: '내 기록',
+    post: '마을 엽서', long: '긴 글', village: '내 마을', game: '게임', play: '연습 중', result: '연습 결과' };
+
+  function route(h, replace) {
+    if (('#' + h) === location.hash || (!location.hash && h === 'home')) return;
+    history[replace ? 'replaceState' : 'pushState'](null, '', '#' + h);
   }
 
-  /* =========================================================
-     화면 전환
-     ========================================================= */
-  var cur = 'home';
-  /* =========================================================
-     주소(해시)로 화면 기억하기
-     화면이 하나뿐인 앱이라 새로고침하면 늘 홈으로 떨어졌다. 전자칠판에서 게임을 띄워
-     놓고 새로고침하면 처음부터 다시 찾아 들어가야 했다.
-     목록 화면과 게임에는 주소를 붙여 둔다 (#studentsel, #game/claw 처럼).
-     연습·결과 화면은 진행 중 상태라 주소를 안 붙인다 — 새로고침하면 그 앞 목록으로 간다. */
-  var ROUTED = { home: 1, studentsel: 1, gamesel: 1 };
-  var routing = false;
-
-  function route(h) {
-    if (('#' + h) === location.hash) return;
-    routing = true;
-    location.hash = h;
-    setTimeout(function () { routing = false; }, 0);
+  function openReport() {
+    REPORT.resetComment();
+    show('report');
+    REPORT.render();
   }
 
   function applyHash() {
-    var h = (location.hash || '').replace(/^#/, '');
-    var p = h.split('/');
-    if (p[0] === 'game' && p[1] && window.GAMES && GAMES.has && GAMES.has(p[1])) {
-      GAMES.start(p[1]);
-      return true;
-    }
-    if (p[0] === 'studentsel' && window.GAMES) { GAMES.openStudent(); return true; }
-    if (p[0] === 'gamesel' && window.GAMES) { GAMES.openSelect(); return true; }
-    if (p[0] === 'home') { show('home'); return true; }
-    return false;
+    var p = location.hash.slice(1).split('/');
+    if (cur === 'game') GAMES.stop();
+    if (p[0] === 'game' && p[1] && GAMES.has(p[1])) return GAMES.start(p[1]);
+    if (p[0] === 'studentsel') return GAMES.openStudent();
+    if (p[0] === 'gamesel') return GAMES.openSelect();
+    if (p[0] === 'village') return VILLAGE.open();
+    if (p[0] === 'long') return renderLongList();
+    if (p[0] === 'report') return openReport();
+    show('home');
   }
 
   function show(name) {
+    if ($('choices').open) $('choices').close();
     document.querySelector('.account-menu').open = false;
-    var list = document.querySelectorAll('.screen');
-    for (var i = 0; i < list.length; i++) list[i].classList.remove('on');
-    $('s-' + name).classList.add('on');
+    document.querySelectorAll('.screen').forEach(el => el.classList.toggle('on', el.id === 's-' + name));
     cur = name;
+    viewId++;
+    document.body.dataset.screen = name;
+    document.body.classList.toggle('light', name !== 'game');
+    $('app-header').hidden = name === 'play' || name === 'game';
+    const nav = ['studentsel', 'gamesel'].includes(name) ? 'games' : name === 'post' ? 'village' : ['long', 'result'].includes(name) ? 'home' : name;
+    document.querySelectorAll('.mast nav button').forEach(el => {
+      el.classList.toggle('on', el.dataset.page === nav);
+      if (el.dataset.page === nav) el.setAttribute('aria-current', 'page');
+      else el.removeAttribute('aria-current');
+    });
+    document.title = name === 'home' ? '한글 타자 연습' : routes[name] + ' · 한글 타자 연습';
+    if (ROUTED.includes(name)) route(name);
     if (name === 'home') renderHome();
-    if (ROUTED[name]) route(name);
+    if (['home', 'report', 'result'].includes(name) && window.CLOUD) CLOUD.refreshIfNeeded();
+    if (name === 'game') return;
+    window.scrollTo(0, 0);
+    const first = $('s-' + name).querySelector('[data-primary]');
+    (first || $('main')).focus({ preventScroll: true });
   }
 
   function toast(msg) {
@@ -233,89 +268,46 @@ var APP = (function () {
      홈
      ========================================================= */
   function renderHome() {
-    var latest = null;
-    var dates = Object.keys(rec.days).sort().reverse();
-    for (var date of dates) {
-      var list = rec.days[date].practice || [];
-      if (list.length) { latest = list[list.length - 1]; break; }
-    }
-    var quick = $('practice-start');
-    var mode = latest && latest.mode, level = latest && Number(latest.level);
-    if (!['place','word','short'].includes(mode) || level < 1 || level > 7 || !Number.isInteger(level)) {
-      if (mode !== 'long') latest = null;
-    }
-    quick.textContent = !latest ? '1단계 자리 연습 시작' : mode === 'long' ? '긴 글 다시 연습' : level + '단계 ' + MODE_NAME[mode] + ' 이어하기';
-    quick.onclick = function () {
-      if (!latest) { startPractice('place', 1); return; }
-      if (mode !== 'long') { startPractice(mode, level); return; }
-      var text = DATA.LONG_TEXTS.find(t => t.title === latest.title);
-      var body = text ? text.body : latest.title === '직접 넣은 글' && rec.paste;
-      if (body) startLong(latest.title, body); else renderLongList();
-    };
-    var sn = $('student-name');
-    if (sn) sn.textContent = rec.name || '이름 넣기';
+    STUDENT.home();
     if (window.CLOUD) CLOUD.renderBadge();
-
-    ['place', 'word', 'short', 'long'].forEach(function (m) {
-      var el = document.querySelector('[data-best="' + m + '"]');
-      var b = bestByMode(m);
-      el.textContent = b ? '최고 ' + b + '타' : '';
-    });
-    var g = 0;
-    for (var k in rec.games) if (rec.games[k] > g) g = rec.games[k];
-    document.querySelector('[data-best="game"]').textContent = g ? '최고 ' + g + '점' : '';
-
-    // 학생 게임 타자코인 표시
-    if (window.GAMES && GAMES.renderStudent) GAMES.renderStudent();
-
-    // 오늘 얼마나 했는지 한 줄
-    var brief = $('today-brief');
-    if (brief) {
-      var d = rec.days[todayKey()];
-      if (!d || (!d.practice.length && !d.games.length)) {
-        brief.textContent = '오늘은 아직 연습 기록이 없습니다.';
-      } else {
-        var sec = 0, keys = 0;
-        d.practice.concat(d.games).forEach(function (x) {
-          sec += x.sec || 0; keys += x.keys || 0;
-        });
-        brief.textContent = '오늘 ' + Math.round(sec / 60) + '분 · ' +
-          keys.toLocaleString() + '타 연습했습니다.';
-      }
-    }
   }
 
-  /* =========================================================
-     단계 선택
-     ========================================================= */
-  var pendingMode = 'word';
+  function selected() {
+    if (!choice) choice = LEARNING.lastChoice(rec.days);
+    return choice;
+  }
 
-  function renderLevels() {
-    $('lv-modename').textContent = MODE_NAME[pendingMode];
-    var grid = $('level-grid');
-    grid.innerHTML = '';
-    DATA.LEVELS.forEach(function (lv) {
-      var pool = pendingMode === 'short'
-        ? (DATA.SHORT_UPTO[lv.no] || []) : (DATA.WORD_UPTO[lv.no] || []);
-      var fresh = pendingMode === 'short'
-        ? (DATA.SHORT_BY_LEVEL[lv.no] || []) : (DATA.WORD_BY_LEVEL[lv.no] || []);
-      var b = bestOf(pendingMode + '_' + lv.no);
+  function book() {
+    const title = selected().title;
+    if (title === '직접 넣은 글' && rec.paste) return { title, body: rec.paste };
+    return DATA.LONG_TEXTS.find(t => t.title === title);
+  }
 
-      var btn = document.createElement('button');
-      btn.className = 'level-card';
-      btn.innerHTML =
-        '<span class="no">' + lv.no + '</span>' +
-        '<h4>' + lv.name + '</h4>' +
-        '<div class="keys">' + lv.hint + '</div>' +
-        '<div class="meta">' + lv.desc + '</div>' +
-        (pendingMode === 'place'
-          ? '<div class="meta">쓸 수 있는 자리 ' + lv.keyList.length + '개</div>'
-          : '<div class="meta">새 ' + fresh.length + '개 · 전체 ' + pool.length + '개</div>') +
-        (b ? '<div class="rec">최고 ' + b.cpm + '타 · ' + b.acc + '%</div>' : '');
-      btn.onclick = function () { startPractice(pendingMode, lv.no); };
-      grid.appendChild(btn);
-    });
-    show('level');
+  function recent() {
+    if (lastResult && lastResult.date !== todayKey()) lastResult = null;
+    return lastResult;
+  }
+
+  function startSelected() {
+    const pick = selected();
+    if (pick.mode !== 'long') return startPractice(pick.mode, pick.level);
+    const text = book();
+    if (text) startLong(text.title, text.body);
+    else renderLongList();
+  }
+
+  function startReview() {
+    const r = recent();
+    if (!r?.review || r.reviewed) return show('home');
+    const n = r.review.level;
+    beginSession({ mode: 'review', level: DATA.getLevel(n), levelNo: n,
+      title: '한 줄 복습', items: [r.review.words.join(' ')] });
+  }
+
+  function startPost(chapter) {
+    const n = selected().level;
+    beginSession({ mode: 'post', level: DATA.getLevel(n), levelNo: n, chapter,
+      title: '마을 엽서', items: [LEARNING.POST_LINES[chapter][n - 1]] });
   }
 
   /* =========================================================
@@ -482,7 +474,10 @@ var APP = (function () {
   var S = null;   // 현재 세션
 
   function startPractice(mode, levelNo) {
+    if (!['place', 'word', 'short'].includes(mode)) return;
     var level = DATA.getLevel(levelNo);
+    levelNo = level.no;
+    choice = { mode, level: levelNo };
     var items;
     if (mode === 'place') items = makePlaceDrills(level);
     else if (mode === 'word') {
@@ -492,9 +487,7 @@ var APP = (function () {
       items = [];
       for (var i = 0; i < ws.length; i += 5) items.push(ws.slice(i, i + 5).join(' '));
     } else {
-      var pool = DATA.SHORT_UPTO[levelNo] || [];
-      if (!pool.length) pool = DATA.SHORT_TEXTS.slice(0, 5);
-      items = DATA.shuffle(pool.slice()).slice(0, Math.min(8, pool.length));
+      items = LEARNING.pickShortLines(levelNo);
     }
     beginSession({
       mode: mode, level: level, levelNo: levelNo,
@@ -547,7 +540,7 @@ var APP = (function () {
       return '같은 글자만 되풀이되는 글이에요. 여러 글자가 나오는 글을 넣어 주세요.';
     }
     if (/(.)\1{3,}/.test(body)) {
-      return '같은 글자를 네 번 넘게 이어 붙인 곳이 있어요. 읽을 수 있는 글을 넣어 주세요.';
+      return '같은 글자를 네 번 이상 이어 붙인 곳이 있어요. 읽을 수 있는 글을 넣어 주세요.';
     }
     if (isChunkRepeat(body)) {
       return '같은 토막이 되풀이되는 글이에요. 읽을 수 있는 글을 넣어 주세요.';
@@ -556,9 +549,9 @@ var APP = (function () {
   }
 
   function startLong(title, body) {
-    var items = body.split('\n').map(function (l) { return l.trim(); })
-      .filter(function (l) { return l.length; });
-    if (!items.length) { toast('연습할 글이 없습니다'); return; }
+    const items = LEARNING.longLines(body);
+    if (!items.length) { toast('연습할 글이 없어요.'); return; }
+    choice = { mode: 'long', title, level: selected().level };
     beginSession({
       mode: 'long', level: null, levelNo: 0,
       items: items, recKey: 'long_' + title,
@@ -567,8 +560,10 @@ var APP = (function () {
   }
 
   function beginSession(cfg) {
+    if (S) clearInterval(S.timer);
+    composing = false;
     S = {
-      mode: cfg.mode, level: cfg.level, levelNo: cfg.levelNo,
+      mode: cfg.mode, chapter: cfg.chapter, level: cfg.level, levelNo: cfg.levelNo,
       items: cfg.items, recKey: cfg.recKey, title: cfg.title,
       idx: 0,
       startAt: 0, endAt: 0,
@@ -584,31 +579,25 @@ var APP = (function () {
       timer: null
     };
 
-    $('play-lv').textContent = cfg.level ? cfg.level.no + '단계 ' + cfg.level.name : '자유';
-    $('play-mode').textContent = MODE_NAME[cfg.mode] + (cfg.mode === 'long' ? ' · ' + cfg.title : '');
-
-    var t = $('target');
-    t.className = 'target' + (cfg.mode === 'long' ? ' xsmall' : ' small');
-
-    KB.render($('kb'), $('finger-hint'), cfg.allowed);
-
-    $('typein').value = '';
-    $('typebox').classList.remove('bad');
-    $('hintline').textContent = cfg.mode === 'place'
-      ? '한/영 키로 한글 자판으로 바꾸고, 아래 손가락 안내를 보며 치세요 · 한 줄을 다 치면 엔터'
-      : '틀리면 지우고 다시 치면 됩니다 · 한 줄을 다 치면 엔터';
-
+    const free = cfg.mode === 'review' || cfg.mode === 'post';
+    $('play-mode').textContent = MODE_NAME[cfg.mode] || cfg.title;
+    $('play-lv').textContent = cfg.level ? cfg.level.no + '단계 · ' + cfg.level.name : cfg.title;
+    $('play-note').textContent = free ? '한 줄만 쳐요. 오늘 기록과 포인트는 그대로예요.' :
+      '한글 자판을 쓰세요. 한 줄을 다 치면 자동으로 넘어가요.';
+    $('live-stats').hidden = free;
+    const input = $('typein');
+    input.value = '';
+    input.setAttribute('aria-invalid', 'false');
     show('play');
     renderItem();
     focusInput();
-
     S.timer = setInterval(updateStats, 250);
   }
 
   function focusInput() {
     var el = $('typein');
     el.focus();
-    setTimeout(function () { el.focus(); }, 30);
+    // 모바일 키보드는 사용자 동작 안에서 포커스가 이동해야 열린다.
   }
 
   function curItem() { return S.items[S.idx]; }
@@ -617,15 +606,14 @@ var APP = (function () {
     var item = curItem();
     if (item === undefined) return;
 
-    // 다음 줄 미리보기
-    var up = $('upnext');
-    var n1 = S.items[S.idx + 1];
-    up.innerHTML = n1
-      ? '다음 줄 &nbsp;<b>' + esc(n1.slice(0, 44)) + (n1.length > 44 ? '…' : '') + '</b>'
-      : '마지막 줄!';
-
+    var next = S.items[S.idx + 1];
+    $('upnext').textContent = S.mode === 'post' ? VILLAGE.CHAPTERS[S.chapter].name + ' · 엽서 한 줄' :
+      S.mode === 'review' ? '고쳐 친 자리를 떠올려요.' : next ? '다음 줄  ' + next.slice(0, 38) + (next.length > 38 ? '…' : '') : '마지막 줄';
+    $('typebox').classList.toggle('dense', item.length > 21);
+    $('line-text').textContent = item;
+    $('target').scrollTop = 0;
     paintTarget('');
-    KB.highlight(HG.nextKey(item, ''));
+    guide('', HG.judge(item, ''));
     updateStats();
   }
 
@@ -640,22 +628,50 @@ var APP = (function () {
     var html = '';
     for (var i = 0; i < item.length; i++) {
       var ch = item[i];
-      var cls = 'ch ';
-      if (!j.ok && i === j.badFrom) cls += 'err';
-      else if (i < j.charDone) cls += 'done';
-      else if (i === j.charDone) cls += 'cur';
-      else cls += 'wait';
-      if (ch === ' ') html += '<span class="' + cls + ' sp">&nbsp;</span>';
-      else html += '<span class="' + cls + '">' + esc(ch) + '</span>';
+      var cls = !j.ok && i === j.badFrom ? 'badchar' :
+        i < j.charDone ? 'rightchar' : i === j.charDone ? 'nowchar' : '';
+      html += '<span class="' + cls + '">' + esc(ch) + '</span>';
     }
-    $('target').innerHTML = html;
+    const target = $('target');
+    target.innerHTML = html;
+    // 여러 줄로 접힌 긴 지문은 현재 글자만 따라 움직인다.
+    const marker = target.querySelector('.badchar, .nowchar');
+    if (marker && target.scrollHeight > target.clientHeight) {
+      const area = target.getBoundingClientRect(), ch = marker.getBoundingClientRect();
+      if (ch.top < area.top || ch.bottom > area.bottom) target.scrollTop += ch.top - area.top - area.height / 3;
+    }
     return j;
   }
 
   // 한글 IME 조합 중인지
   var composing = false;
 
-  function onInput() {
+  function guide(v, j) {
+    const item = curItem(), key = j.complete ? 'Enter' : HG.textToKeys(item)[j.matched];
+    const letter = item[j.charDone] || '';
+    const latin = /^[a-z]$/i.test(letter);
+    const light = j.ok && !latin ? key : '';
+    if (S.lit !== light) {
+      $('kb').innerHTML = UI.keyboard(S.levelNo || 7, light ? [light] : []);
+      S.lit = light;
+    }
+    const extra = j.badFrom >= item.length;
+    const advice = j.engMode ? '한/영 키를 눌러 한글로 바꾸고 영문을 지워요.' :
+      extra ? '끝에 더 친 글자를 지워요.' :
+      !j.ok ? '밑줄 친 곳부터 지우고 다시 쳐요.' :
+      j.complete ? (S.idx + 1 === S.items.length ? 'Enter를 눌러 마쳐요.' : 'Enter를 눌러 다음 줄로 가요.') :
+      key === ' ' ? '스페이스를 한 번 눌러요.' :
+      latin ? '한/영 키로 영어로 바꿔요.' :
+      !v ? '노란색 글자부터 쳐요.' : '';
+    const hint = $('hintline');
+    if (advice !== hint.textContent) hint.textContent = advice;
+    $('typein').setAttribute('aria-invalid', !j.ok);
+    const keyText = !j.ok ? 'Backspace' : key === ' ' ? '스페이스' : latin ? letter : HG.KEYMAP[key] || key;
+    const finger = !j.ok ? '지우고 다시 쳐요' : latin ? '영문' : key === ' ' ? '엄지' : j.complete ? '줄 마치기' : UI.finger(key);
+    $('finger-hint').innerHTML = '<b>' + UI.esc(keyText) + '</b><span>' + UI.esc(finger) + '</span>';
+  }
+
+  function onInput(event) {
     if (!S) return;
     var el = $('typein');
     if (S.locked) { el.value = ''; return; }
@@ -664,7 +680,7 @@ var APP = (function () {
 
     // 앞 줄에서 뒤늦게 넘어온 조합 잔여 글자를 걷어낸다
     // (IME가 ㄹ+ㅁ을 ㄻ으로 합쳐서 밀어 넣기도 하므로 글자가 아니라 키 단위로 비교)
-    if (S.tail && performance.now() < S.tailUntil) {
+    if (S.tail && performance.now() < S.tailUntil && event?.inputType === 'insertCompositionText') {
       var vk = HG.textToKeys(v).join('');
       if (!composing && v && S.tail.indexOf(vk) >= 0) {
         el.value = '';
@@ -678,7 +694,7 @@ var APP = (function () {
     // 타수는 줄마다 첫 키를 친 순간부터 잰다 — 다음 줄을 읽는 시간은 안 들어간다
     if (!S.lineStart && v.length) S.lineStart = Date.now();
     // 연습 시간 누적 — 켜 두고 자리를 비운 시간은 1분까지만 쳐 준다
-    if (v.length) {
+    if (v.length && event?.type === 'input') {
       var nowMs = Date.now();
       if (S.lastEvt) S.wallMs += Math.min(nowMs - S.lastEvt, 60000);
       S.lastEvt = nowMs;
@@ -691,31 +707,16 @@ var APP = (function () {
       S.errors++;
       S.wasBad = true;
       // 이때 쳤어야 할 키가 곧 "틀린 자리"다
-      var want = HG.textToKeys(curItem())[j.matched];
-      if (want) { recordMiss(want); S.miss[want] = (S.miss[want] || 0) + 1; }
+      var want = LEARNING.reviewKey(curItem(), j);
+      if (want) S.miss[want] = (S.miss[want] || 0) + 1;
     }
     if (j.ok) S.wasBad = false;
-
-    $('typebox').classList.toggle('bad', !j.ok);
-    KB.highlight(j.ok ? HG.nextKey(curItem(), v) : null);
     S.curMatched = j.matched;
-
-    // 한/영 키가 영문 상태면 아무리 쳐도 안 맞는다. 바로 알려 준다.
-    var hint = $('hintline');
-    if (j.engMode) {
-      hint.innerHTML = '<b class="warnhint">한/영 키를 눌러 한글 자판으로 바꿔 주세요</b>';
-      $('typebox').classList.add('eng');
-    } else {
-      $('typebox').classList.remove('eng');
-      if (hint.querySelector('.warnhint')) {
-        hint.textContent = '틀리면 지우고 다시 치면 됩니다 · 한 줄을 다 치면 엔터';
-      }
-    }
+    guide(v, j);
 
     if (j.complete) {
       // 조합이 아직 안 끝났으면 엔터(또는 조합 종료)를 기다린다
       if (composing) {
-        $('hintline').textContent = '엔터를 누르면 다음 줄로 갑니다';
         updateStats();
       } else {
         advance(j.totalKeys);
@@ -740,15 +741,14 @@ var APP = (function () {
     S.tailUntil = performance.now() + 700;
     S.idx++;
 
-    var el = $('typein');
+    var el = $('typein'), advancing = S;
     el.value = '';
     setTimeout(function () {
-      if (!S) return;
+      if (S !== advancing) return;
       el.value = '';
       S.locked = false;
       if (S.idx >= S.items.length) { finish(); return; }
       el.focus();
-      $('hintline').textContent = '틀리면 지우고 다시 치면 됩니다 · 한 줄을 다 치면 엔터';
       renderItem();
     }, 0);
   }
@@ -769,76 +769,143 @@ var APP = (function () {
   }
 
   function finish() {
+    if (!S) return;
     clearInterval(S.timer);
-    // 연습 시간(리포트의 '오늘 몇 분')은 실제 걸린 시간으로 재되,
-    // 자리를 비운 간격은 1분까지만 인정한다(wallMs).
-    // 타수는 줄 사이 대기를 뺀 순수 타이핑 시간으로 잰다.
-    var elapsed = S.wallMs || (S.startAt ? Date.now() - S.startAt : 1);
-    var cpm = HG.calcCPM(S.doneKeys, S.activeMs || elapsed);
-    var acc = S.doneKeys + S.errors > 0
-      ? Math.round(S.doneKeys / (S.doneKeys + S.errors) * 100) : 100;
-
-    /* 너무 짧게 끝난 연습은 기록으로 세지 않는다.
-       한두 글자짜리 지문은 순간 타수가 몇만 타로 튀어 최고기록을 망가뜨린다. */
-    var tooSmall = S.doneKeys < MIN_KEYS || (S.activeMs || elapsed) < MIN_MS;
-    var counted = !tooSmall && cpm <= MAX_CPM;
-
-    var isNew = counted ? putBest(S.recKey, cpm, acc) : false;
-    var best = bestOf(S.recKey);
-
-    if (counted) {
-      logPractice({
-        mode: S.mode, level: S.levelNo, title: S.title,
-        cpm: cpm, acc: acc, keys: S.doneKeys, err: S.errors,
-        lines: S.items.length, sec: Math.round(elapsed / 1000),
-        at: Date.now()
-      });
+    const done = S;
+    S = null;  // 중복 조합 종료나 빠른 Enter로 같은 회차가 다시 저장되지 않는다.
+    $('typein').value = '';
+    if (done.mode === 'post') return VILLAGE.finishPost(done.chapter, done.levelNo);
+    if (done.mode === 'review') {
+      const prev = recent();
+      if (!prev) return show('home');
+      prev.reviewed = true;
+      STUDENT.result(prev);
+      show('result');
+      return;
     }
-
-    /* 세지 않은 연습은 타수도 보여 주지 않는다.
-       화면에 뜬 몇만 타를 아이들이 서로 자랑하면 안 세는 뜻이 없다. */
-    $('res-cpm').textContent = counted ? cpm : '—';
-    $('res-acc').textContent = acc + '%';
-    $('res-err').textContent = '오타 ' + S.errors + '번';
-    $('res-time').textContent = Math.round(elapsed / 1000) + '초';
-    $('res-count').textContent = S.items.length + '줄 · ' + S.doneKeys + '타';
-    $('res-best').textContent = best ? best.cpm : (counted ? cpm : 0);
-    $('res-newrec').style.display = isNew ? 'flex' : 'none';
-    var note = $('res-note');
-    if (note) {
-      note.hidden = counted;
-      note.textContent = counted ? ''
-        : '너무 짧은 연습이라 기록으로 남기지 않았어요. ' + MIN_KEYS + '타 넘게 쳐야 기록이 됩니다.';
-    }
-
-    $('res-title').textContent = !counted ? '조금 더 길게 연습해 볼까요' :
-      acc >= 98 ? '정확해요! 아주 좋아요' :
-        acc >= 92 ? '잘했어요!' :
-          acc >= 80 ? '조금만 더 천천히 정확하게' : '천천히 다시 해 볼까요';
-
-    var nextBtn = $('res-next');
-    var canNext = (S.mode === 'place' || S.mode === 'word' || S.mode === 'short') && S.levelNo < 7;
-    nextBtn.style.display = canNext ? '' : 'none';
-    nextBtn.textContent = canNext ? (S.levelNo + 1) + '단계로' : '';
-
-    var last = { mode: S.mode, levelNo: S.levelNo, title: S.title, items: S.items };
-    $('res-again').onclick = function () {
-      if (last.mode === 'long') startLong(last.title, last.items.join('\n'));
-      else startPractice(last.mode, last.levelNo);
+    const elapsed = done.wallMs || (done.startAt ? Date.now() - done.startAt : 1);
+    const ms = done.activeMs || elapsed;
+    const cpm = HG.calcCPM(done.doneKeys, ms), sec = Math.round(elapsed / 1000);
+    const acc = Math.round(done.doneKeys / Math.max(1, done.doneKeys + done.errors) * 100);
+    const excluded = LEARNING.excluded(done.doneKeys, ms, cpm);
+    const counted = !excluded;
+    const entry = {
+      mode: done.mode, level: done.levelNo, title: done.title, cpm, acc,
+      keys: done.doneKeys, err: done.errors, lines: done.items.length, sec, at: Date.now()
     };
-    nextBtn.onclick = function () { startPractice(last.mode, last.levelNo + 1); };
-
-    S = null;
+    const before = VILLAGE.points();
+    let earned = 0;
+    const isNew = counted && putBest(done.recKey, cpm, acc);
+    if (counted) {
+      commitMiss(done.miss);
+      earned = logPractice(entry);
+    }
+    const after = VILLAGE.points();
+    const prize = VILLAGE.CHAPTERS.flatMap(c => c.items).find(x => x.p > before && x.p <= after);
+    lastResult = {
+      ...entry, isNew, date: todayKey(), best: bestOf(done.recKey), counted, excluded,
+      review: counted ? LEARNING.recommendation(done.levelNo, done.miss) : null,
+      reviewed: false, earned, bonus: Math.max(0, after - before - earned), prize
+    };
+    STUDENT.result(lastResult);
     show('result');
   }
 
-  function quitSession() {
-    if (S && S.startAt && !confirm('이번 연습을 끝내지 않고 나갈까요? 지금까지 친 내용은 이번 연습 기록에 남지 않아요.')) {
+  function discard() {
+    if (S) clearInterval(S.timer);
+    composing = false;
+    S = null;
+    $('typein').value = '';
+  }
+
+  function quitSession(restart = false) {
+    if (!S || S.locked) return;
+    if (S.startAt && !confirm((restart ? '처음부터 다시 할까요?' : '연습을 나갈까요?') +
+        '\n지금 치는 내용은 기록에 더하지 않아요.')) {
       focusInput();
       return;
     }
-    if (S) { clearInterval(S.timer); S = null; }
+    const prev = S;
+    discard();
+    if (restart) return beginSession(prev);
+    if (prev.mode === 'post') return VILLAGE.resume();
+    if (prev.mode === 'review' && recent()) {
+      STUDENT.result(lastResult);
+      return show('result');
+    }
     show('home');
+  }
+
+  function followUp(action) {
+    const r = recent();
+    if (!r) return show('home');
+    if (action === 'again') {
+      if (r.mode !== 'long') return startPractice(r.mode, r.level);
+      choice = { mode: 'long', level: selected().level, title: r.title };
+      return startSelected();
+    }
+    if (action === 'next' && r.level > 0 && r.level < 7) return startPractice(r.mode, r.level + 1);
+    if (r.mode === 'long') return renderLongList();
+    if (r.mode === 'place') return startPractice('word', r.level);
+    if (r.mode === 'word') return startPractice('short', r.level);
+    if (r.level === 7) return startPractice('short', 7);
+    choice = { mode: 'place', level: r.level + 1 };
+    show('home');
+  }
+
+  function handleAction(event) {
+    const control = event.target.closest('button[data-do]');
+    if (!control || control.disabled) return;
+    const [action, value] = control.dataset.do.split(':');
+    const current = selected();
+    switch (action) {
+      case 'home': return show('home');
+      case 'report': return $('btn-open-report').click();
+      case 'village': return VILLAGE.open();
+      case 'games': return GAMES.openStudent();
+      case 'showgame': return GAMES.openStudent(value);
+      case 'standard': return GAMES.openSelect();
+      case 'dismiss': return $('choices').close();
+      case 'start': return startSelected();
+      case 'restart': return quitSession(true);
+      case 'rejoin': return CLOUD.openModal();
+      case 'save-local': {
+        const ok = save();
+        STUDENT.updateState();
+        if (ok) {
+          toast('이 기기에 기록을 저장했어요.');
+          const target = document.querySelector('.screen.on [data-primary]') || $('main');
+          target.focus({ preventScroll: true });
+        } else {
+          document.querySelector('.screen.on [data-do="save-local"]')?.focus();
+          toast('아직 저장할 수 없어요. 창을 닫기 전에 PDF로 받아 두세요.');
+        }
+        return;
+      }
+      case 'resend': return CLOUD.sync();
+      case 'refresh': return CLOUD.refresh();
+      case 'rules': return CLOUD.fetchGameRule();
+      case 'review': return startReview();
+      case 'continue': case 'again': case 'next': return followUp(action);
+      case 'change': return current.mode === 'long' ? renderLongList() : STUDENT.levels();
+      case 'postchange': return STUDENT.levels(true);
+      case 'postlevel':
+      case 'level':
+        $('choices').close();
+        current.level = Number(value);
+        if (action === 'postlevel') {
+          VILLAGE.render();
+          return;
+        }
+        break;
+      case 'mode':
+        if (value === 'long') return renderLongList();
+        current.mode = value;
+        break;
+      default: return;
+    }
+    renderHome();
+    $('practice-start').focus({ preventScroll: true });
   }
 
   /* =========================================================
@@ -850,47 +917,54 @@ var APP = (function () {
     save();              // load() 에서 이미 훑은 내 기록을 저장에 반영
     scrubProfiles();     // 이 컴퓨터에 보관된 다른 학생 기록도
 
-    // 홈 모드 카드
-    document.querySelectorAll('.mode-card').forEach(function (btn) {
-      btn.onclick = function () {
-        var m = btn.dataset.mode;
-        if (m === 'long') { renderLongList(); return; }
-        if (m === 'game') { GAMES.openSelect(); return; }
-        if (m === 'student') { GAMES.openStudent(); return; }
-        pendingMode = m;
-        renderLevels();
-      };
+    UI.iconSlots();
+    $('skip').onclick = e => {
+      e.preventDefault();
+      $('main').focus();
+    };
+    document.addEventListener('click', handleAction);
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.account-menu')) document.querySelector('.account-menu').open = false;
     });
-
+    document.addEventListener('keydown', function (e) {
+      const menu = document.querySelector('.account-menu');
+      if (e.key === 'Escape' && menu.open && !e.isComposing) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+    $('btn-import').onclick = () => $('pdf-upload').click();
     document.querySelectorAll('[data-go]').forEach(function (b) {
       b.onclick = function () { show(b.dataset.go); };
     });
 
-    $('btn-play-exit').onclick = quitSession;
+    $('btn-play-exit').onclick = () => quitSession();
     var ti = $('typein');
     ti.addEventListener('input', onInput);
     ti.addEventListener('compositionstart', function () { composing = true; });
     ti.addEventListener('compositionend', function () {
       composing = false;
-      setTimeout(onInput, 0);     // 조합이 끝났으니 완료됐는지 다시 본다
+      const session = S, line = S?.idx;
+      setTimeout(() => { if (S && S === session && line === S.idx && !composing) onInput(); }, 0);
     });
     ti.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); quitSession(); return; }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        // 조합 중이면 IME가 먼저 글자를 확정한다 → compositionend 에서 처리
-        if (!e.isComposing) { composing = false; onInput(); }
-      }
+      if (e.isComposing || composing || e.keyCode === 229) return;
+      if (e.key === 'Escape') { e.preventDefault(); quitSession(); }
+      if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) onInput(); }
     });
+    ['paste', 'drop'].forEach(type => ti.addEventListener(type, function (e) {
+      e.preventDefault();
+      $('hintline').textContent = '위에 보이는 글을 한 글자씩 직접 쳐요.';
+    }));
     // 연습 화면 아무 데나 누르면 입력창으로
     $('s-play').addEventListener('mousedown', function (e) {
-      if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') {
+      if (!e.target.closest('button,input')) {
         setTimeout(function () { $('typein').focus(); }, 0);
       }
     });
 
     $('btn-paste-go').onclick = function () {
-      var v = $('paste-area').value.trim();
+      var v = $('paste-area').value.normalize('NFC').trim();
       var warn = $('paste-warn');
       var bad = !v ? '먼저 글을 붙여넣어 주세요' : checkPaste(v);
       if (warn) { warn.hidden = !bad; warn.textContent = bad || ''; }
@@ -904,19 +978,26 @@ var APP = (function () {
     });
 
     $('btn-reset-rec').onclick = function () {
-      if (!confirm('저장된 기록을 모두 지울까요?')) return;
+      if (!confirm('이 기기에서 지금 쓰는 이름표의 기록과 직접 넣은 글을 지울까요?\n다른 이름표와 선생님에게 도착한 기록은 남아요. 학급 연결은 끊겨요.')) return;
       // 보관해 둔 이 학생 기록도 함께 지운다
-      if (rec.name) { try { localStorage.removeItem(PROFILE_PREFIX + rec.name); } catch (e) { } }
+      if (rec.name) {
+        try {
+          const code = classOf(rec), oldCode = classOf(loadProfile(rec.name));
+          if (!oldCode || oldCode === code) localStorage.removeItem(PROFILE_PREFIX + rec.name);
+          if (code) localStorage.removeItem(classKey(rec.name, code));
+        } catch (e) { toast('기록을 지우지 못했어요. 기기 설정을 확인해 주세요.'); return; }
+      }
       replaceRec(null);
-      renderHome(); toast('기록을 지웠습니다');
+      show('home'); toast(saved ? '이 기기의 기록을 지웠어요.' : '기록을 지우지 못했어요.');
     };
 
     /* ---------- 학생 이름 ---------- */
     $('btn-student').onclick = function () { openNameModal(false); };
+    $('btn-open-report').onclick = openReport;
     $('name-ok').onclick = submitName;
-    $('name-later').onclick = function () { $('name-modal').hidden = true; };
+    $('name-later').onclick = function () { $('name-modal').close(); };
     $('name-input').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); submitName(); }
+      if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submitName(); }
     });
 
     renderHome();
@@ -924,10 +1005,39 @@ var APP = (function () {
     /* 주소에 적힌 화면으로 간다 — 새로고침해도 보던 게임이 그대로 뜬다.
        뒤로 가기·앞으로 가기도 이걸로 따라간다. */
     window.addEventListener('hashchange', function () {
-      if (routing) return;
-      if (!applyHash()) show('home');
+      if (S) {
+        if (S.startAt && !confirm('연습을 나갈까요? 지금 치는 내용은 기록에 더하지 않아요.')) {
+          route(S.mode === 'post' ? 'village' : 'home', true);
+          return focusInput();
+        }
+        discard();
+      }
+      if (document.querySelector('dialog[open]')) {
+        route(ROUTED.includes(cur) ? cur : 'home', true);
+        return;
+      }
+      applyHash();
     });
     applyHash();
+
+    let pageDate = todayKey();
+    function checkDay() {
+      if (pageDate === todayKey()) return;
+      pageDate = todayKey();
+      REPORT.resetComment();
+      if (lastResult?.date !== pageDate) lastResult = null;
+      if (cur === 'home') renderHome();
+      else if (cur === 'report') REPORT.render();
+      else if (cur === 'result' && !lastResult) show('home');
+      else if (cur === 'village') { VILLAGE.resetView(); VILLAGE.render(); }
+      if (rec.cloud && window.CLOUD) {
+        CLOUD.fetchGameRule();
+        if (!['busy', 'saved', 'conflict'].includes(CLOUD.state().sync)) CLOUD.refresh();
+      }
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+    window.addEventListener('focus', checkDay);
+    setInterval(checkDay, 30000);
 
     /* 첫 화면에서 이름을 묻지 않는다 (2026-08-28 사고 후 옵션으로 바꿈).
        아이가 매번 손으로 적다 표기가 갈라져 기록이 쪼개졌다. 이제 신원은
@@ -936,15 +1046,18 @@ var APP = (function () {
        위 👤 버튼으로는 언제든 적거나 바꿀 수 있다. */
   }
 
-  function openNameModal(startup) {
-    $('name-modal-title').textContent = startup ? '이름을 알려 주세요' : '누가 연습하나요?';
-    $('name-later').textContent = startup ? '나중에 할게요' : '취소';
-    /* 이 컴퓨터에 보관된 이름은 눌러서 고르게 한다.
-       같은 아이가 "서예현"과 "서쪽이"처럼 다르게 적으면 기록 서랍이
-       갈라지는데, 아이는 자기가 전에 뭐라고 적었는지 잘 기억 못 한다. */
+  function openNameModal(forPdf) {
+    const modal = $('name-modal');
+    modal.dataset.purpose = forPdf ? 'pdf' : 'switch';
+    $('name-modal-title').textContent = forPdf ? 'PDF에 쓸 별명을 정해요' : '누가 연습하나요?';
+    $('name-later').textContent = '취소';
+    $('name-ok').textContent = forPdf ? 'PDF 내려받기' : '이름표 쓰기';
+    modal.querySelector('.modal-sub').textContent = forPdf
+      ? '이 별명으로 지금 연습한 기록을 이 기기에 보관해요. PDF에 별명과 날짜별 기록이 들어가요.'
+      : '이 기기에서 쓸 이름표예요. 전에 쓴 이름표를 고르면 그때의 기록을 불러와요. PDF에도 표시되니 별명을 써 주세요.';
     var box = $('name-profiles');
     if (box) {
-      var names = profileNames();
+      var names = forPdf ? [] : profileNames();
       box.hidden = !names.length;
       box.innerHTML = '';
       names.forEach(function (n) {
@@ -957,21 +1070,44 @@ var APP = (function () {
       });
     }
     var inp = $('name-input');
-    inp.value = startup ? '' : (rec.name || '');
-    $('name-modal').hidden = false;
-    setTimeout(function () { inp.focus(); inp.select(); }, 30);
+    inp.value = forPdf ? '' : (rec.name || '');
+    $('name-feedback').textContent = '';
+    $('name-modal').showModal();
+    inp.focus();
+    inp.select();
   }
 
   function submitName() {
     var name = $('name-input').value.trim();
-    if (!name) { toast('이름을 적어 주세요'); return; }
+    if (!name) { $('name-feedback').textContent = '이름표에 쓸 별명을 적어 주세요.'; $('name-input').focus(); return; }
+    const forPdf = $('name-modal').dataset.purpose === 'pdf';
+    if (forPdf && name !== rec.name && loadProfile(name)) {
+      $('name-feedback').textContent = '이 별명에는 이미 다른 기록이 있어요. 지금 기록에 쓸 새 별명을 적어 주세요.';
+      $('name-input').focus();
+      return;
+    }
     var prev = rec.name;
-    var r = switchStudent(name);
-    $('name-modal').hidden = true;
-    if (r.same) toast(name + ' 기록으로 계속 연습합니다');
-    else if (r.restored) toast(name + ' 학생의 기록을 다시 불러왔습니다');
-    else if (prev) toast(name + ' 학생으로 새로 시작합니다. ' + prev + ' 기록은 이 컴퓨터에 보관했어요.');
-    else toast(name + ' 학생으로 시작합니다');
+    var r;
+    if (rec.cloud && name !== rec.name) {
+      const pending = !['idle', 'saved'].includes(CLOUD.state().sync);
+      if (!confirm('이름표를 바꾸면 이 기기에서 학급 연결이 풀려요. 다시 연결하려면 핀 번호가 필요해요.' +
+          (pending ? '\n반에 아직 도착하지 않은 기록이 있을 수 있어요.' : ''))) return;
+    }
+    try { r = switchStudent(name); }
+    catch (e) { $('name-feedback').textContent = e.message; return; }
+    $('name-modal').close();
+    if (!r.same) {
+      if (cur === 'report') REPORT.render();
+      else show('home');
+    }
+    if (forPdf && cur === 'report') {
+      $('btn-pdf').click();
+      return;
+    }
+    if (r.same) toast(name + ' 이름표로 계속 연습해요.');
+    else if (r.restored) toast(name + ' 이름표의 기록을 불러왔어요.');
+    else if (prev) toast(name + ' 이름표로 바꿨어요. 이전 기록도 이 기기에 남아요.');
+    else toast(name + ' 이름표로 시작해요.');
   }
 
   /** rec 을 통째로 갈아끼운다. 다른 모듈이 잡고 있는 참조가 끊기지 않도록
@@ -983,6 +1119,7 @@ var APP = (function () {
     // blank 에 없는 칸(imported·student 등)도 잃어버리지 않게 전부 옮긴다
     if (next) for (var k3 in next) rec[k3] = next[k3];
     scrub(rec);
+    profileChanged();
     save();
   }
 
@@ -994,7 +1131,8 @@ var APP = (function () {
     MODE_NAME: MODE_NAME,
     isVowel: isVowel, compose: compose,
     todayKey: todayKey, dayLog: dayLog,
-    logPractice: logPractice, logGame: logGame, recordMiss: recordMiss,
+    logPractice, logGame, startPost, choice: selected, book, lastResult: recent,
+    profileChanged, viewId: () => viewId, version: () => profileVersion, saved: () => saved,
     bestOf: bestOf, renderHome: renderHome
   };
 })();

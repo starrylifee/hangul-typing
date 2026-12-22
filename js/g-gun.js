@@ -1037,11 +1037,11 @@
       '</div>';
     st.appendChild(ov);
 
-    A.el('gun-again').onclick = function (e) { e.stopPropagation(); start(); };
+    A.el('gun-again').onclick = function (e) { e.stopPropagation(); GAMES.start('gun'); };
     A.el('gun-next').onclick = function (e) {
       e.stopPropagation();
       curLevel = Math.min(7, curLevel + 1);
-      start();
+      GAMES.start('gun');
     };
     A.el('gun-eshop').onclick = function (e) { e.stopPropagation(); openShop('end'); };
     A.el('gun-eout').onclick = function (e) {

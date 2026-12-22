@@ -9,81 +9,81 @@
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=15">
-<link rel="stylesheet" href="css/teacher.css?v=4">
+<meta name="app-version" content="2026.12.23">
+<link rel="preload" href="fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=18">
+<link rel="stylesheet" href="css/renewal.css?v=1">
+<link rel="stylesheet" href="css/teacher.css?v=5">
 </head>
-<body class="teacher">
-
-<div id="app">
-
-  <!-- ================= 로그인 전 ================= -->
-  <section class="screen on" id="t-login">
-    <header class="topbar">
-      <div class="brand"><span class="dot"></span>한글 타자 연습 <small>교사 대시보드</small></div>
-      <div class="spacer"></div>
-      <a class="btn ghost sm" href="index.html">학생 화면으로</a>
-    </header>
-    <div class="t-login-wrap">
-      <h1>교사 대시보드</h1>
-      <p class="t-sub">반을 만들고 학급코드를 나눠 주면, 학생들의 타자 기록이 자동으로 모입니다.<br>
-        학생은 별명과 핀 번호만 사용하고, 실명은 저장되지 않습니다.</p>
-      <button class="btn primary big" id="btn-google">Google 계정으로 로그인</button>
-      <p class="t-note" id="login-msg"></p>
-    </div>
-  </section>
-
-  <!-- ================= 대시보드 ================= -->
-  <section class="screen" id="t-main">
-    <header class="topbar">
-      <div class="brand"><span class="dot"></span>교사 대시보드</div>
-      <select id="class-select" class="t-select"></select>
-      <button class="btn sm" id="btn-new-class">+ 새 반</button>
-      <div class="spacer"></div>
-      <span class="t-me" id="me-email"></span>
-      <button class="btn ghost sm" id="btn-logout">로그아웃</button>
-    </header>
-
-    <div class="t-body">
-      <!-- 학급코드 안내 -->
-      <div class="t-codebar">
-        <div class="t-codebox">
-          <span class="lb">학급코드</span>
-          <b id="class-code">------</b>
-          <button class="btn ghost sm" id="btn-copy-code">복사</button>
+<body class="light staff">
+<div id="staff-private">
+  <main id="app">
+    <section class="screen on" id="t-login">
+      <header class="mast">
+        <div class="wrap headerbar">
+          <a class="brand" href="index.html"><img src="favicon.svg" alt="" width="37" height="37">한글 타자 연습</a>
+          <a class="link" href="index.html">학생 화면 <span data-icon="arrow"></span></a>
         </div>
-        <span class="t-codehint">학생은 첫 화면의 "우리 반으로 시작"에서 이 코드를 입력합니다.</span>
+      </header>
+      <div class="wrap login-area">
+        <div>
+          <div class="eyebrow">한글 타자 연습 · 교사용</div>
+          <h1>우리 반 연습 기록</h1>
+          <p>학생마다 남은 연습 시간과 고칠 자리를 확인해요. 전자칠판에서는 이름을 가리고 함께 연습할 수 있어요.</p>
+          <button class="primary" id="btn-google">Google 계정으로 로그인 <span data-icon="arrow"></span></button>
+          <p id="login-msg" role="status"></p>
+        </div>
+        <div id="login-keys" aria-hidden="true"></div>
       </div>
+    </section>
 
-      <!-- 탭 -->
-      <div class="t-tabs">
-        <button class="t-tab on" data-tab="students">학생 현황</button>
-        <button class="t-tab" data-tab="goal">활동 목표</button>
-        <button class="t-tab" data-tab="game">게임 설정</button>
-        <button class="t-tab" data-tab="grownd">그라운드 연동</button>
-      </div>
-
-      <!-- 학생 현황 -->
+    <section class="screen teacher wrap" id="t-main">
+      <header class="teacher-head">
+        <div>
+          <div class="eyebrow">한글 타자 연습 · 교사 전용</div>
+          <h1 id="teacher-title">오늘의 학급 기록</h1>
+        </div>
+        <div class="actions">
+          <select id="class-select" aria-label="학급 고르기"></select>
+          <a class="soft" href="index.html">학생 화면</a>
+          <button class="primary" id="open-board" disabled>전자칠판 열기 <span data-icon="teacher"></span></button>
+        </div>
+      </header>
+      <nav class="teacher-opts" aria-label="학급 메뉴">
+        <button class="t-tab setting on" data-tab="students" aria-pressed="true">학생 현황</button>
+        <button class="t-tab setting" data-tab="goal" aria-pressed="false"><span data-icon="mark"></span>목표 <b id="goal-now"></b></button>
+        <button class="t-tab setting" data-tab="game" aria-pressed="false"><span data-icon="games"></span>게임 <b id="game-now"></b></button>
+        <button class="t-tab setting" data-tab="grownd" aria-pressed="false"><span data-icon="info"></span>지급 확인</button>
+        <div class="date-tools">
+          <input type="date" id="stu-date" aria-label="기록 날짜">
+          <button class="link" id="btn-today">오늘</button>
+        </div>
+      </nav>
+      <div id="history-note" class="small" hidden></div>
       <div class="t-pane on" id="pane-students">
-        <div class="t-toolbar">
-          <input type="date" id="stu-date" title="이 날짜의 기록을 봅니다">
-          <button class="btn ghost sm" id="btn-today">오늘</button>
-          <span id="stu-count" class="t-note"></span>
-          <span class="t-note">· 학생 줄을 누르면 쌓인 기록이 자세히 보입니다</span>
-          <div class="spacer"></div>
-          <button class="btn sm" id="btn-backup" title="반 전체 기록을 JSON 파일로 내려받아 둡니다">💾 반 백업</button>
-          <button class="btn sm" id="btn-refresh">새로고침</button>
+        <div class="teacher-tools">
+          <div id="student-filters" class="filters" role="group" aria-label="기록 상태">
+            <button class="selected" data-filter="all" aria-pressed="true">전체 <b>0</b></button>
+            <button data-filter="help" aria-pressed="false">조건 남음 <b>0</b></button>
+            <button data-filter="empty" aria-pressed="false">기록 없음 <b>0</b></button>
+            <button data-filter="done" aria-pressed="false">목표 달성 <b>0</b></button>
+          </div>
+          <div class="class-sync"><span class="small" id="stu-count" role="status"></span>
+            <button id="btn-refresh" class="link" aria-label="학생 기록 새로고침" title="새로고침"><span data-icon="restart"></span></button></div>
         </div>
-        <div class="t-tablewrap">
-          <table class="t-table" id="stu-table">
-            <thead>
-              <tr>
-                <th>별명</th><th>출석번호</th><th>연습</th><th>최고 타수</th>
-                <th>정확도</th><th>포인트</th><th>레벨</th><th>마을</th><th>목표</th><th></th>
-              </tr>
-            </thead>
+        <div class="table-outer">
+          <table id="stu-table" aria-label="학생별 연습 현황">
+            <thead><tr>
+              <th scope="col">번호 · 별명</th><th scope="col">연습 시간</th><th scope="col">정확도</th>
+              <th scope="col">최고 타수</th><th scope="col">목표와 남은 조건</th><th scope="col"><span class="sr">상세</span></th>
+            </tr></thead>
             <tbody id="stu-rows"></tbody>
           </table>
-          <p class="t-empty" id="stu-empty">아직 학생이 없습니다. 학급코드를 나눠 주세요.</p>
+          <p class="empty-state" id="stu-empty">반을 고르면 기록이 보여요.</p>
+        </div>
+        <div class="teacher-bottom">
+          <span>기록이 없으면 연습을 마쳤는지, 반에 보냈는지 물어보세요.</span>
+          <span>별명을 누르면 상세 기록과 학생 관리가 열려요.</span>
         </div>
       </div>
 
@@ -91,20 +91,21 @@
       <div class="t-pane" id="pane-goal">
         <div class="t-card">
           <h3>활동 목표</h3>
-          <p class="t-note">한 번 저장하면 바꿀 때까지 매일 같은 목표가 적용됩니다.<br>
-            목표를 이룬 학생은 학생 현황에 ✓ 표시가 되고, 그라운드 점수를 보낼 수 있습니다.</p>
+          <p class="t-note">저장한 목표는 바꿀 때까지 매일 적용해요.<br>
+            시간, 정확도, 타수 중 0보다 큰 조건을 모두 채우면 달성해요. 모두 0이면 활동 기록 한 번이 필요해요.
+            자동 지급을 쓰는 학급은 저장할 때 오늘 기록도 확인해요.</p>
           <div class="t-form">
             <label>목표 문구 <input type="text" id="goal-text" maxlength="60"
-              placeholder="예: 오늘 10분 이상, 정확도 90% 넘기기"></label>
+              placeholder="예시 · 정확하게 한 줄씩 쳐 봐요"></label>
             <div class="t-row3">
-              <label>연습 시간(분) <input type="number" id="goal-min" min="0" max="120" value="10"></label>
-              <label>정확도(%) <input type="number" id="goal-acc" min="0" max="100" value="90"></label>
-              <label>최고 타수(타) <input type="number" id="goal-cpm" min="0" max="600" value="0"></label>
+              <label>연습 시간(분) <input type="number" required id="goal-min" min="0" max="120" value="10"></label>
+              <label>정확도(%) <input type="number" required id="goal-acc" min="0" max="100" value="90"></label>
+              <label>최고 타수(타) <input type="number" required id="goal-cpm" min="0" max="600" value="0"></label>
             </div>
-            <label>달성 시 그라운드 점수 <input type="number" id="goal-points" min="1" max="100" value="10"></label>
+            <label>달성 시 그라운드 점수 <input type="number" required id="goal-points" min="1" max="100" value="10"></label>
             <div class="t-btnrow">
               <button class="btn primary" id="btn-save-goal">목표 저장</button>
-              <span class="t-note" id="goal-saved"></span>
+              <span class="t-note" id="goal-saved" role="status"></span>
             </div>
           </div>
         </div>
@@ -114,13 +115,13 @@
       <div class="t-pane" id="pane-game">
         <div class="t-card">
           <h3>게임 열기 / 닫기</h3>
-          <p class="t-note">우리 반으로 로그인한 학생에게 적용됩니다 (타자 게임·학생 게임 모두).
-            시간은 한국시간 기준입니다.</p>
+          <p class="t-note">우리 반에 연결한 학생은 이 시간에 타자 게임과 학생 작품을 즐길 수 있어요.
+            시간은 한국 시간을 기준으로 해요.</p>
           <div class="t-form">
             <label class="t-check"><input type="checkbox" id="game-on" checked> 게임 사용
-              <span class="t-note">— 끄면 요일·시간과 상관없이 항상 닫힙니다</span></label>
+              <span class="t-note">끄면 요일이나 시간에 상관없이 게임을 닫아요.</span></label>
             <div>
-              <span class="t-note">여는 요일 (하나도 안 고르면 매일 열립니다)</span>
+              <span class="t-note">여는 요일 (고르지 않으면 매일 열어요)</span>
               <div class="day-chips" id="game-days">
                 <button type="button" class="chip" data-day="1">월</button>
                 <button type="button" class="chip" data-day="2">화</button>
@@ -134,11 +135,11 @@
             <div class="t-row3">
               <label>여는 시간 <input type="time" id="game-from"></label>
               <label>닫는 시간 <input type="time" id="game-to"></label>
-              <span class="t-note" style="align-self:end">둘 다 비워 두면 하루 종일 열립니다</span>
+              <span class="t-note" style="align-self:end">둘 다 비워 두면 하루 종일 열어요.</span>
             </div>
             <div class="t-btnrow">
               <button class="btn primary" id="btn-save-game">저장</button>
-              <span class="t-note" id="game-saved"></span>
+              <span class="t-note" id="game-saved" role="status"></span>
             </div>
           </div>
         </div>
@@ -148,65 +149,80 @@
       <div class="t-pane" id="pane-grownd">
         <div class="t-card">
           <h3>그라운드(Grownd) 포인트 보내기</h3>
-          <p class="t-note">목표를 이룬 학생에게, 그라운드 학급의 출석번호로 점수를 보냅니다.<br>
-            학급에 한 번 연결하면 교사 화면을 닫아도 자동으로 지급합니다. API 키는 학급의 비공개 설정에 저장합니다.</p>
+          <p class="t-note">목표를 이룬 학생에게 그라운드 학급의 출석번호로 점수를 보내요.<br>
+            자동 지급을 켜면 교사 화면을 닫아도 점수를 보낼 수 있어요. API 키는 학급의 비공개 설정에 저장해요.</p>
           <div class="t-form">
-            <label>그라운드 API 키 <input type="password" id="gr-key" placeholder="sk_live_..."></label>
+            <label>그라운드 API 키 <input type="password" id="gr-key" autocomplete="off" placeholder="연동할 때만 입력"></label>
             <label>그라운드 학급 ID <input type="text" id="gr-class" placeholder="그라운드 API 문서의 classId"></label>
             <hr class="t-hr">
             <div>
               <span class="t-note"><b>지급 방식</b></span>
               <label class="t-check"><input type="radio" name="gr-mode" id="gr-mode-manual">
-                수동 — 교사가 아래 버튼을 눌러 한 번에 보냅니다</label>
+                수동 · 아래 버튼을 눌러 한 번에 보내요</label>
               <label class="t-check"><input type="radio" name="gr-mode" id="gr-mode-auto" checked>
-                자동 — 학생이 목표를 이루면 그 자리에서 바로 보냅니다</label>
-              <p class="t-note">자동 지급을 켜면 오늘 이미 달성한 학생도 받습니다. 한 학생은 하루에 한 번 받습니다.</p>
+                자동 · 학생이 목표를 이루면 지급을 요청해요</label>
+              <p class="t-note">오늘 이미 목표를 이룬 학생도 자동 지급 대상이에요. 하루에 한 번만 보내요.</p>
             </div>
             <hr class="t-hr">
             <div class="t-btnrow"><button class="btn primary" id="btn-save-grownd">학급 지급 설정 저장</button><span class="t-note" id="gr-saved" role="status"></span></div>
             <div class="t-note" id="gr-issues" aria-live="polite"></div>
-            <p class="t-note">학생의 출석번호는 학생이 처음 로그인할 때 입력한 번호를 씁니다.
-              출석번호가 없는 학생에게는 보내지 않습니다.<br>
-              여러 번 눌러도 괜찮습니다 — 그 날짜로 이미 받은 학생은 빼고, 새로 달성한 학생에게만 보냅니다.<br>
-              <b>학생 현황에서 고른 날짜</b>의 기록으로 보냅니다. 지난 금요일처럼 빠뜨린 날도 날짜를 바꿔 보낼 수 있습니다.</p>
+            <p class="t-note">학생이 처음 연결할 때 적은 출석번호를 써요. 출석번호가 없으면 보낼 수 없어요.<br>
+              그 날짜에 이미 받은 학생은 제외해요. 결과가 불분명한 건은 거래 내역을 먼저 확인해 주세요.<br>
+              <b>학생 현황에서 고른 날짜</b>의 기록을 사용해요. 빠뜨린 날이 있다면 그 날짜를 골라 주세요.</p>
             <div class="t-btnrow">
               <button class="btn" id="btn-send-grownd">목표 달성 학생에게 점수 보내기</button>
             </div>
-            <p class="t-note" id="gr-result"></p>
+            <p class="t-note" id="gr-result" role="status"></p>
           </div>
         </div>
       </div>
-    </div>
-  </section>
-
-</div>
+      <div class="teacher-admin">
+        <div class="manage-group">
+          <b>학급코드 <span id="class-code">------</span></b>
+          <button id="btn-copy-code" class="link" title="학급코드 복사">복사</button>
+          <button id="btn-new-class" class="link">새 반 만들기</button>
+          <button class="link" id="btn-backup">반 백업</button>
+        </div>
+        <div class="manage-group">
+          <span class="small" id="me-email"></span>
+          <button id="btn-logout" class="link">로그아웃</button>
+        </div>
+      </div>
+    </section>
+  </main>
 
 <!-- 새 반 만들기 -->
-<div class="modal" id="newclass-modal" hidden>
+<dialog class="modal" id="newclass-modal" aria-label="새 반 만들기">
   <div class="modal-box">
     <h3>새 반 만들기</h3>
-    <p class="modal-sub">반 이름을 정하면 6자리 학급코드가 만들어집니다.</p>
-    <input type="text" id="newclass-name" class="name-in" maxlength="20" placeholder="예: 4학년 2반">
+    <p class="modal-sub">반 이름을 정하면 학급코드 6자리가 생겨요.</p>
+    <input type="text" id="newclass-name" required aria-label="반 이름" class="name-in" maxlength="20" placeholder="예: 4학년 2반">
+    <p id="newclass-msg" class="danger" role="status"></p>
     <div class="modal-btns">
       <button class="btn ghost" id="newclass-cancel">취소</button>
       <button class="btn primary" id="newclass-ok">만들기</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- 학생 상세 -->
-<div class="modal" id="stu-modal" hidden>
+<dialog class="modal" id="stu-modal" aria-label="학생 상세">
   <div class="modal-box td-box-wrap">
     <div class="td-head">
       <h3 id="td-title"></h3>
       <button class="btn ghost sm" id="td-close">닫기</button>
     </div>
-    <div id="td-body"></div>
+    <div id="td-body" role="region" aria-label="학생별 상세 기록" tabindex="0"></div>
+    <div class="td-manage">
+      <b>학생 관리</b>
+      <button class="soft" id="td-pin">핀 초기화</button>
+      <button class="soft danger" id="td-remove">학급에서 삭제</button>
+    </div>
   </div>
-</div>
+</dialog>
 
 <!-- 반 백업 챙기기 — 일주일에 한 번 뜬다 -->
-<div class="modal" id="backup-modal" hidden>
+<dialog class="modal" id="backup-modal" aria-label="반 기록 백업">
   <div class="modal-box">
     <h3>💾 반 기록을 백업해 두세요</h3>
     <p class="modal-sub" id="backup-note"></p>
@@ -215,17 +231,23 @@
       <button class="btn primary" id="backup-now">지금 백업하기</button>
     </div>
   </div>
-</div>
+</dialog>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
+</div>
+<script src="js/hangul.js?v=3"></script>
+<script src="js/data.js?v=4"></script>
+<script src="js/learning.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+<script src="js/board.js?v=1"></script>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/typing-goal.js"></script>
+<script src="js/typing-goal.js?v=2"></script>
 <script src="js/fb-config.js?v=1"></script>
 <!-- 마을(시즌·장) 정의를 그대로 쓰려고 불러온다. 그림 파일은 필요 없다. -->
-<script src="js/village.js?v=15"></script>
-<script src="js/teacher.js?v=12"></script>
+<script src="js/village.js?v=16"></script>
+<script src="js/teacher.js?v=13"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@
       var s = document.createElement('script');
       s.src = src;
       s.onload = function () { res(); };
-      s.onerror = function () { rej(new Error(src + ' 을 불러오지 못했습니다')); };
+      s.onerror = function () { rej(new Error('PDF 기능을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.')); };
       document.head.appendChild(s);
     });
     return loaded[src];
@@ -85,7 +85,7 @@
       return Promise.resolve(JSON.parse(new TextDecoder().decode(bytes)));
     }
     if (typeof DecompressionStream === 'undefined') {
-      return Promise.reject(new Error('이 브라우저에서는 압축을 풀 수 없습니다'));
+      return Promise.reject(new Error('이 브라우저에서는 압축을 풀 수 없어요.'));
     }
     var ds = new DecompressionStream('gzip');
     var stream = new Blob([bytes]).stream().pipeThrough(ds);
@@ -137,7 +137,9 @@
 
   function makePdf(opts) {
     opts = opts || {};
+    const version = APP.version();
     return needPdfMaker().then(function () {
+      if (version !== APP.version()) throw new Error('이름표가 바뀌었어요. 다시 내려받아 주세요.');
       var jsPDF = window.jspdf.jsPDF;
       var doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
 
@@ -174,32 +176,32 @@
       }
 
       /* --- 머리말 --- */
-      text('신답초등학교 AI 디지털 선도학교 여름캠프', M, 9, '#6b5bd6');
+      text('이 기기의 연습 기록 · 내 연습 기준', M, 9, '#174fb5');
       y += 6;
       text('한글 타자 연습 · 오늘 학습 리포트', M, 17, '#111a2b');
       y += 7;
       text(REPORT.fmtDate(today), M, 10, '#5c6b85');
       doc.setFontSize(11);
       doc.setTextColor('#111a2b');
-      var nameTx = '이름   ' + (name || '__________');
+      var nameTx = '이름표   ' + (name || '__________');
       doc.text(nameTx, M + COL - tw(nameTx, 11), y);
       y += 4;
       line(y);
       y += 8;
 
       /* --- 판정 --- */
-      var vc = jd.passed ? '#1f8a4c' : jd.grade === '조금 더' ? '#b07d10' : '#c0392b';
-      var vbg = jd.passed ? '#e8f8ee' : jd.grade === '조금 더' ? '#fdf4e0' : '#fdecea';
+      var vc = jd.passed ? '#146a46' : '#174fb5';
+      var vbg = jd.passed ? '#e8f8ee' : '#edf4ff';
       var vh = 6 + jd.checks.length * 5.2;
       doc.setFillColor(vbg);
       doc.roundedRect(M, y - 4.5, COL, vh, 2, 2, 'F');
-      text(jd.grade, M + 5, 15, vc);
-      var cx = M + 32;
+      text('내 기준 ' + jd.done + ' / 3', M + 5, 14, vc);
+      var cx = M + 55;
       var cy = y;
       doc.setFontSize(9.5);
       // 나눔고딕에 체크 글자가 없어서 ● / ○ 로 표시한다
       jd.checks.forEach(function (c) {
-        doc.setTextColor(c.ok ? '#1f8a4c' : '#8a93a5');
+        doc.setTextColor(c.ok ? '#146a46' : '#4a5b75');
         doc.text((c.ok ? '● ' : '○ ') + c.label + ' — ' + c.got, cx, cy);
         cy += 5.2;
       });
@@ -208,7 +210,7 @@
       /* --- 오늘 숫자 --- */
       var cards = [
         ['연습 시간', REPORT.fmtMin(sum.sec), '목표 ' + g.minutes + '분'],
-        ['친 글자 수', sum.keys.toLocaleString() + '타', '오타 ' + sum.err + '번'],
+        ['타건 수', sum.keys.toLocaleString() + '타', '오타 ' + sum.err + '번'],
         ['가장 빠른 타수', sum.cpm + '타', '분당'],
         ['정확도', sum.acc + '%', '목표 ' + g.acc + '%']
       ];
@@ -218,11 +220,11 @@
         doc.setDrawColor('#d8e0ee');
         doc.setFillColor('#f7f9fd');
         doc.roundedRect(x + 1, y, cw - 2, 18, 2, 2, 'FD');
-        doc.setFontSize(7.5); doc.setTextColor('#7b879c');
+        doc.setFontSize(7.5); doc.setTextColor('#4a5b75');
         doc.text(c[0], x + 4, y + 5.5);
         doc.setFontSize(13); doc.setTextColor('#111a2b');
         doc.text(c[1], x + 4, y + 12.2);
-        doc.setFontSize(7); doc.setTextColor('#8a93a5');
+        doc.setFontSize(7); doc.setTextColor('#4a5b75');
         doc.text(c[2], x + 4, y + 16.2);
       });
       y += 24;
@@ -237,19 +239,19 @@
       var not = ALL.filter(function (m) { return !sum.modes[m]; });
 
       room(30);
-      text('오늘 한 것', M, 11, '#111a2b');
+      text('오늘 한 연습', M, 11, '#111a2b');
       y += 6;
       doc.setFontSize(10); doc.setTextColor('#33405a');
       doc.text(did.length
         ? did.map(function (m) { return MODE_LABEL[m] + ' ' + sum.modes[m] + '번'; }).join('   ·   ')
-        : '아직 연습을 시작하지 않았습니다.', M, y);
+        : '오늘은 아직 기록이 없어요.', M, y);
       y += 8;
-      text('아직 안 한 것', M, 11, '#111a2b');
+      text('아직 안 한 연습', M, 11, '#111a2b');
       y += 6;
-      doc.setFontSize(10); doc.setTextColor(not.length ? '#c0392b' : '#1f8a4c');
+      doc.setFontSize(10); doc.setTextColor(not.length ? '#33405a' : '#146a46');
       doc.text(not.length
         ? not.map(function (m) { return MODE_LABEL[m]; }).join('   ·   ')
-        : '다섯 가지를 모두 해냈습니다.', M, y);
+        : '다섯 가지를 모두 해냈어요.', M, y);
       y += 10;
 
       /* --- 단계별 표 --- */
@@ -273,14 +275,14 @@
           doc.rect(M, y - 4, COL, 6.4, 'F');
         }
         doc.setFontSize(9);
-        doc.setTextColor(b ? '#1b2333' : '#a6afc0');
+        doc.setTextColor(b ? '#1b2333' : '#54637b');
         var row = b
           ? [lv.no + '단계', lv.name, b.n + '번', b.cpm + '타', b.acc + '%', ok ? '통과' : target + '타']
-          : [lv.no + '단계', lv.name, '-', '오늘 안 함', '-', target + '타'];
+          : [lv.no + '단계', lv.name, '-', '기록 없음', '-', target + '타'];
         row.forEach(function (t, i) {
-          if (i === 5 && ok) doc.setTextColor('#1f8a4c');
+          if (i === 5 && ok) doc.setTextColor('#146a46');
           doc.text(String(t), M + cols[i] + 2, y);
-          if (i === 5 && ok) doc.setTextColor(b ? '#1b2333' : '#a6afc0');
+          if (i === 5 && ok) doc.setTextColor(b ? '#1b2333' : '#54637b');
         });
         doc.setDrawColor('#e6ebf4');
         doc.line(M, y + 2.2, M + COL, y + 2.2);
@@ -294,26 +296,30 @@
       y += 6;
       doc.setFontSize(10); doc.setTextColor('#33405a');
       if (top.length) {
-        doc.text(top.map(function (t) {
+        const missed = top.map(function (t) {
           return t.jamo + ' (' + t.finger + ') ' + t.count + '번';
-        }).join('   ·   '), M, y);
-        y += 5.5;
-        doc.setFontSize(8.5); doc.setTextColor('#8a93a5');
-        doc.text('이 자리들을 자리 연습에서 한 번 더 해 보면 좋겠습니다.', M, y);
+        });
+        for (let i = 0; i < missed.length; i += 3) {
+          doc.text(missed.slice(i, i + 3).join('   ·   '), M, y);
+          y += 5.5;
+        }
+        doc.setFontSize(8.5); doc.setTextColor('#4a5b75');
+        doc.text('자리 연습에서 이 글쇠를 한 번 더 눌러 봐요.', M, y);
       } else {
-        doc.setTextColor('#1f8a4c');
-        doc.text('눈에 띄게 틀린 자리가 없습니다.', M, y);
+        doc.setTextColor('#146a46');
+        doc.text('자주 틀린 자리가 없어요.', M, y);
       }
       y += 10;
 
       /* --- 게임 --- */
       if (sum.games.length) {
-        room(16 + sum.games.length * 5);
+        room(16 + Math.min(6, sum.games.length) * 5);
         text('오늘 한 게임', M, 11, '#111a2b');
         y += 6;
         doc.setFontSize(9); doc.setTextColor('#33405a');
         sum.games.slice(-6).forEach(function (gm) {
-          doc.text(gm.name + '  ·  ' + gm.level + '단계 ' + gm.diffName +
+          const mode = gm.level === '-' ? '학생 작품' : gm.level + '단계 ' + gm.diffName;
+          doc.text(gm.name + '  ·  ' + mode +
             '  ·  ' + gm.score + '점  ·  ' + gm.cpm + '타', M, y);
           y += 5;
         });
@@ -322,7 +328,7 @@
 
       /* --- 누적 --- */
       if (hist.length > 1) {
-        room(34);
+        room(56);
         var first = hist[0], last = hist[hist.length - 1];
         var tk = 0, ts = 0;
         hist.forEach(function (x) { tk += x.d.keys || 0; ts += x.d.sec || 0; });
@@ -332,7 +338,7 @@
         doc.text('연습한 날 ' + hist.length + '일   ·   모두 ' + tk.toLocaleString() +
           '타   ·   총 ' + REPORT.fmtMin(ts), M, y);
         y += 5.5;
-        doc.text('첫날 ' + first.d.cpm + '타 → 오늘 ' + last.d.cpm + '타   (' +
+        doc.text('첫날 ' + first.d.cpm + '타 → 최근 ' + last.d.cpm + '타   (' +
           (last.d.cpm - first.d.cpm >= 0 ? '+' : '') + (last.d.cpm - first.d.cpm) + '타)', M, y);
         y += 7;
 
@@ -351,12 +357,12 @@
           // 막대 위에 타수
           if (show.length <= 14) {
             doc.setFontSize(6);
-            doc.setTextColor(x.date === today ? '#6b5bd6' : '#8a93a5');
+            doc.setTextColor(x.date === today ? '#6b5bd6' : '#4a5b75');
             var vv = String(x.d.cpm);
             doc.text(vv, bx + bw * i + bw * 0.5 - tw(vv, 6) / 2, base - hgt - 1.4);
           }
         });
-        doc.setFontSize(6); doc.setTextColor('#8a93a5');
+        doc.setFontSize(6); doc.setTextColor('#4a5b75');
         show.forEach(function (x, i) {
           if (show.length > 12 && i % 2) return;
           var lb = x.date.slice(5).replace('-', '/');
@@ -365,11 +371,11 @@
         y = base + 8;
       }
 
-      /* --- 선생님 한마디 --- */
+      /* --- 기기 안내 또는 직접 요청한 AI 총평 --- */
       var comment = REPORT.getComment() || '';
       if (comment) {
         room(26);
-        text('선생님 한마디', M, 11, '#111a2b');
+        text(REPORT.commentTitle(), M, 11, '#111a2b');
         y += 6;
         doc.setFontSize(10); doc.setTextColor('#33405a');
         var lines = wrapText(comment, COL, 10);
@@ -383,11 +389,12 @@
 
       /* --- 데이터 블록 --- */
       return encodeData(packHistory()).then(function (payload) {
+        if (version !== APP.version()) throw new Error('이름표가 바뀌었어요. 다시 내려받아 주세요.');
         room(40);
         line(y, '#dfe6f1');
         y += 4;
-        doc.setFontSize(7.5); doc.setTextColor('#98a3b7');
-        doc.text('아래 글자는 다음 날 기록을 이어 붙이는 데 쓰입니다. 지우거나 가리지 마세요.', M, y);
+        doc.setFontSize(7.5); doc.setTextColor('#4a5b75');
+        doc.text('다음에 이 PDF를 불러오면 아래 코드로 지난 기록을 이어 볼 수 있어요.', M, y);
         y += 4;
 
         /* 데이터 블록만 표준 폰트로 찍는다.
@@ -404,12 +411,13 @@
           doc.text(payload.slice(i, i + per), M, y);
           y += 2.8;
         }
+        room(7);
         doc.text(REPORT.MARK_B, M, y);
         y += 6;
 
         doc.setFont('Nanum', 'normal');
-        doc.setFontSize(7.5); doc.setTextColor('#98a3b7');
-        doc.text('이 리포트는 학생 컴퓨터에만 저장되며, 이름은 외부로 전송되지 않습니다.', M, y);
+        doc.setFontSize(7.5); doc.setTextColor('#4a5b75');
+        doc.text('이 PDF에 이름표와 날짜별 기록이 들어 있어요. 학급 연결 시 오늘의 요약은 선생님도 볼 수 있어요.', M, y);
 
         var fname = '타자연습_' + (name ? name + '_' : '') + today + '.pdf';
         // 검증용: 파일로 저장하지 않고 바이트만 돌려줄 수 있다
@@ -454,8 +462,25 @@
     return cleaned || null;
   }
 
+  // 이름표 전환이나 기존 기록 변경 전에 전체 묶음이 이 앱의 일별 요약 형식인지 살핀다.
+  function validateHistory(data) {
+    const valid = row => {
+      if (!Array.isArray(row) || row.length !== 6 || !/^\d{6}$/.test(row[0])) return false;
+      const d = String(row[0]), year = 2000 + Number(d.slice(0, 2));
+      const month = Number(d.slice(2, 4)), day = Number(d.slice(4));
+      const date = new Date(Date.UTC(year, month - 1, day));
+      return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day &&
+        row.slice(1).every(n => Number.isSafeInteger(n) && n >= 0) && row[4] <= 100;
+    };
+    if (data?.v !== 1 || !Array.isArray(data.r) || !data.r.every(valid) ||
+        (data.n != null && typeof data.n !== 'string')) {
+      throw new Error('기록 형식을 확인하지 못했어요. 이 앱에서 내려받은 PDF를 골라 주세요.');
+    }
+    return data;
+  }
+
   function mergeHistory(data) {
-    if (!data || !data.r) throw new Error('기록을 찾지 못했습니다');
+    validateHistory(data);
     if (!APP.rec.imported) APP.rec.imported = {};
     var added = 0, dates = [];
     data.r.forEach(function (row) {
@@ -484,32 +509,36 @@
     return new Promise(function (res) {
       var m = $('switch-modal');
       $('switch-desc').textContent =
-        '이 컴퓨터에는 ' + localName + ' 학생의 기록이 있는데, 올린 리포트는 ' +
-        pdfName + ' 학생의 것입니다. ' + localName + ' 학생의 기록은 이 컴퓨터에 그대로 ' +
-        '보관해 두고, ' + pdfName + ' 학생의 기록으로 바꿀까요?';
-      $('switch-ok').onclick = function () { m.hidden = true; res(true); };
-      $('switch-cancel').onclick = function () { m.hidden = true; res(false); };
-      m.hidden = false;
+        '지금 쓰는 이름표는 「' + localName + '」이고 PDF는 「' + pdfName + '」의 기록이에요. ' +
+        '지금 기록은 이 기기에 보관하고 「' + pdfName + '」으로 바꿀까요?' +
+        (APP.rec.cloud ? ' 학급 연결은 끊겨요. 다시 연결할 때 핀 번호가 필요해요.' : '');
+      $('switch-ok').onclick = function () { m.close(); res(true); };
+      $('switch-cancel').onclick = function () { m.close(); res(false); };
+      m.oncancel = function () { res(false); };
+      m.showModal();
     });
   }
 
   function handleUpload(file) {
     if (!file) return;
+    const version = APP.version();
     APP.toast('리포트를 읽는 중…');
     readPdf(file)
       .then(function (text) {
         var payload = extractPayload(text);
         if (!payload) {
-          throw new Error('이 PDF에는 이어 붙일 기록이 없습니다. 이 앱에서 내려받은 리포트인지 확인해 주세요.');
+          throw new Error('이 PDF에는 불러올 기록이 없어요. 이 앱에서 내려받은 파일인지 확인해 주세요.');
         }
         return decodeData(payload);
       })
       .then(function (data) {
+        if (version !== APP.version() || document.body.dataset.screen !== 'report') return null;
+        validateHistory(data);
         var pdfName = (data.n || '').trim();
         var localName = (APP.rec.name || '').trim();
         if (pdfName && localName && pdfName !== localName) {
           return confirmSwitch(pdfName, localName).then(function (yes) {
-            if (!yes) { APP.toast('불러오기를 취소했습니다.'); return null; }
+            if (!yes) { APP.toast('불러오기를 취소했어요.'); return null; }
             // 기존 학생 기록은 이름표를 붙여 보관되고, 이 학생 것으로 바뀐다
             APP.switchStudent(pdfName);
             return data;
@@ -523,34 +552,20 @@
         REPORT.resetComment();
         REPORT.render();
         APP.renderHome();
+        if (!APP.saved()) return APP.toast('이 기기에 저장하지 못했어요. PDF를 따로 보관해 주세요.');
         APP.toast(r.added
-          ? '지난 기록 ' + r.added + '일치를 이어 붙였습니다.'
-          : '지난 기록이 이미 이 컴퓨터에 다 있습니다. 올리지 않아도 되니 그대로 연습하면 됩니다.');
+          ? '지난 기록 ' + r.added + '일치를 불러왔어요.'
+          : '지난 기록이 이미 이 기기에 있어요.');
       })
       .catch(function (e) {
-        APP.toast(e.message || '리포트를 읽지 못했습니다.');
+        APP.toast(e.message || '리포트를 읽지 못했어요.');
       });
   }
 
   /* =========================================================
      연결
      ========================================================= */
-  /** 지난 기록이 하나도 없으면 어제 리포트를 먼저 불러오라고 알려 준다 */
-  function hasPastRecord() {
-    var today = APP.todayKey();
-    var imp = APP.rec.imported || {};
-    for (var k in imp) if (k !== today) return true;
-    for (var d in APP.rec.days) if (d !== today) return true;
-    return false;
-  }
-
   function init() {
-    $('btn-open-report').onclick = function () {
-      REPORT.resetComment();
-      APP.show('report');
-      REPORT.render();
-    };
-
     $('pdf-upload').addEventListener('change', function () {
       handleUpload(this.files && this.files[0]);
       this.value = '';
@@ -558,28 +573,15 @@
 
     $('btn-pdf').onclick = function () {
       var btn = this;
-      /* PDF는 주인 이름이 있어야 한다 — 이름 없는 PDF가 돌아다니면
-         나중에 누구 기록인지 알 수 없다. 첫 화면에서는 안 묻는 대신
-         꼭 필요한 지금 이 순간에만 묻는다. */
-      if (!(APP.rec.name || '').trim()) {
-        APP.toast('리포트에 실을 이름을 먼저 적어 주세요');
-        APP.askName(true);
-        return;
-      }
-      // 어제 것을 안 불러왔으면 기록이 끊긴다. 내려받기 전에 한 번 짚어 준다.
-      if (!hasPastRecord() && !btn._warned) {
-        btn._warned = true;
-        APP.toast('지난 기록이 없습니다. 어제 리포트가 있으면 먼저 불러오세요. 한 번 더 누르면 그대로 내려받습니다.');
-        return;
-      }
+      if (!(APP.rec.name || '').trim()) return APP.askName(true);
       btn.disabled = true;
       var old = btn.textContent;
       btn.textContent = '만드는 중…';
       makePdf()
-        .then(function (fn) { APP.toast(fn + ' 을 내려받았습니다.'); })
+        .then(function () { APP.toast('연습 기록 PDF를 만들었어요.'); })
         .catch(function (e) {
           console.error(e);
-          APP.toast(e.message || 'PDF를 만들지 못했습니다.');
+          APP.toast(e.message || 'PDF를 만들지 못했어요.');
         })
         .then(function () { btn.disabled = false; btn.textContent = old; });
     };

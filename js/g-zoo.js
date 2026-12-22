@@ -485,6 +485,7 @@
     el.style.top = LANES[lane] + '%';
     // 먼 줄일수록 작게 — 원근
     el.style.setProperty('--sc', LANE_SC[lane]);
+    el.style.setProperty('--letters', word.length);
     // 아래 줄일수록 앞에 그린다 — 윗줄 동물 몸에 아랫줄 팻말이 가리지 않게
     el.style.zIndex = 10 + lane;
     el.innerHTML =
@@ -769,10 +770,10 @@
       '</div>';
     st.appendChild(ov);
 
-    A.el('zoo-again').onclick = function () { start(); };
+    A.el('zoo-again').onclick = function () { GAMES.start('zoo'); };
     A.el('zoo-next').onclick = function () {
       diffIdx = Math.min(DIFFS.length - 1, diffIdx + 1);
-      start();
+      GAMES.start('zoo');
     };
     A.el('zoo-rec').onclick = function () { ov.remove(); };
 
@@ -782,7 +783,7 @@
         diffIdx = parseInt(this.getAttribute('data-d'), 10) || 0;
         var all = ov.querySelectorAll('.zoo-dchip');
         for (var j = 0; j < all.length; j++) all[j].classList.toggle('sel', j === diffIdx);
-        setTimeout(function () { start(); }, 220);
+        setTimeout(function () { if (ov.isConnected && A.state() === G) GAMES.start('zoo'); }, 220);
       };
     }
   }

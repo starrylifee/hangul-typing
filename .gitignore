@@ -1,5 +1,6 @@
 # 의존성
 node_modules/
+__pycache__/
 
 # 배포
 .vercel/

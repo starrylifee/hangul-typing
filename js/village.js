@@ -1,6 +1,6 @@
 /* =========================================================
    village.js — 내 마을: 타자 포인트로 마을이 자라난다
-   반 로그인(cloud) 학생 전용.
+   반 연결 시 기존 마을을 가꾸고, 개인 연습 중에는 엽서와 완성 모습을 둘러본다.
 
    시즌제 — 3개월(3~5월 / 6~8월 / 9~11월 / 12~2월)마다 마을이 새로 시작한다.
    헤비유저가 2주 만에 마을을 다 채우고 할 일이 없어지는 걸 막기 위해서다.
@@ -225,102 +225,137 @@ var VILLAGE = (function () {
   /* =========================================================
      화면
      ========================================================= */
+  function resetView() {
+    view = { chapter: null, past: null, preview: false };
+    justKey = null;
+    hideTip();
+  }
+
   function open() {
-    view.past = null;
-    view.chapter = null;
+    view = { chapter: null, past: null, preview: false };
+    resume();
+  }
+
+  function resume() {
     render();
     APP.show('village');
-    // 처음 온 학생에게는 무엇을 하는 곳인지 한 번 알려 준다
-    if (!APP.rec.vgHelpSeen) setTimeout(openHelp, 500);
+    CLOUD.refreshIfNeeded();
   }
 
   function render() {
-    var c = sess();
-    if (!c) return;
-    var d = viewData();
-    var p = d.sp;
-
-    // 보고 있는 장 — 정하지 않았으면 지금 열려 있는 마지막 장
-    var cur = chapterOfPoint(p);
-    if (view.chapter == null) view.chapter = cur.no;
-    var ch = CHAPTERS[view.chapter - 1];
-    if (!chapterUnlocked(ch, p)) { ch = cur; view.chapter = cur.no; }
-
-    renderTabs(p, d);
+    hideTip();
+    const c = sess(), d = viewData();
+    const current = chapterOfPoint(d.sp);
+    if (!view.chapter || (!view.preview && !chapterUnlocked(CHAPTERS[view.chapter - 1], d.sp))) {
+      view.chapter = current.no;
+    }
+    const ch = CHAPTERS[view.chapter - 1];
+    const label = view.preview ? '완성 모습 미리보기' : !c ? '마을 둘러보기' : d.live ? '내 마을' : '지난 마을';
+    $('vg-label').textContent = label + ' · ' + ch.no + '장';
+    $('vg-title').textContent = ch.name;
+    $('vg-preview').innerHTML = view.preview ? '미리보기 닫기 ' + UI.icon('close', 18) : '다섯 장 둘러보기 ' + UI.icon('eye', 18);
+    $('vg-preview').setAttribute('aria-expanded', view.preview);
+    $('btn-vg-rank').hidden = !c;
+    $('btn-vg-journey').hidden = !c;
+    $('vg-join').hidden = !!c;
+    $('btn-vg-cap').setAttribute('aria-pressed', capOn());
+    $('btn-vg-cap').textContent = capOn() ? '이름표 숨기기' : '이름표 보기';
+    if (c && window.QUEST) QUEST.renderBadge();
+    renderTabs(d.sp, d);
     renderStat(c, d);
-    renderScene(ch, p, d);
-    renderFoot(ch, p, d);
+    renderScene(ch, view.preview ? ch.to : d.sp, d);
+    renderFoot(ch, d.sp, d);
+    renderSide();
   }
 
-  /* ---------- 위쪽 장 탭 ---------- */
+  function renderSide() {
+    const { mode, level } = APP.choice();
+    const recent = APP.lastResult();
+    const review = recent?.review && !recent.reviewed && recent.level === level && recent.mode === mode ? recent.review : null;
+    const long = mode === 'long', lv = DATA.getLevel(level);
+    const title = review ? UI.finger(review.key) : long ? APP.book()?.title || '글 고르기' : lv.name;
+    const label = (review ? '방금 고친 자리' : '오늘의 연습') + ' · ' + (long ? '긴 글' : level + '단계');
+    $('vg-level').innerHTML = level + '단계 바꾸기 ' + UI.icon('down', 16);
+    const intro = review ? '<p>' + review.words.join(' · ') + '</p>' :
+      long ? '<p class="small">글 한 편을 한 줄씩 쳐요.</p>' : UI.keyline(STUDENT.keys(lv));
+    const button = review ? UI.primary('review', HG.KEYMAP[review.key] + ' 한 줄 복습하기', 'enter') :
+      UI.primary('start', long && !APP.book() ? '글 고르기' : APP.MODE_NAME[mode] + '하기', 'enter');
+    $('vg-lesson').innerHTML = `<div class="eyebrow">${label}</div><h2>${esc(title)}</h2>${intro}${button}`;
+    renderGames();
+  }
+
+  function renderGames() {
+    const games = $('vg-games'), gate = CLOUD.gameGate();
+    if (!gate.open || !GUEST.canPlay()) {
+      games.innerHTML = '<p class="small">' + esc(gate.msg || '오늘 이 기기의 게임 체험 시간을 다 썼어요.') + '</p>' +
+        UI.link('games', '게임 시간 보기');
+      return;
+    }
+    const rows = ['claw', 'fire'].map(id => {
+      const info = GAMES.info(id);
+      return UI.button('showgame:' + id, `<b>${esc(info.name)}</b><span>${esc(info.credit)}</span>${UI.icon('right', 18)}`, 'workrow');
+    });
+    games.innerHTML = rows.join('') + UI.link('games', '작품 9개 보기', 'arrow');
+  }
+
   function renderTabs(p, d) {
-    var box = $('vg-tabs');
-    if (!box) return;
-    box.innerHTML = '';
-    CHAPTERS.forEach(function (ch) {
-      var on = chapterUnlocked(ch, p);
-      var done = p >= ch.to;
-      /* 아직 안 열린 장은 이름을 감춘다 — 무엇이 나올지 모르는 편이 더 궁금하다 */
-      var b = document.createElement('button');
-      b.className = 'vg-tab' + (ch.no === view.chapter ? ' sel' : '') + (on ? '' : ' lock');
-      b.innerHTML = '<span class="i">' + (on ? ch.icon : '🔒') + '</span>'
-        + '<span class="n">' + ch.no + '장</span>'
-        + '<span class="t">' + (on ? ch.name : '???') + '</span>'
-        + (done ? '<span class="b">🏅</span>' : '');
-      b.title = on ? ch.name : (ch.from + 'P를 모으면 열려요 (지금 ' + p + 'P)');
-      b.onclick = function () {
-        if (!on) {
-          APP.toast('🔒 ' + ch.no + '장은 ' + ch.from + 'P를 모으면 열려요. '
-            + (ch.from - p) + 'P 남았어요 — 무엇이 나올지는 그때 알 수 있어요!');
-          return;
-        }
+    const tabs = $('vg-tabs');
+    tabs.hidden = !view.preview;
+    tabs.replaceChildren();
+    if (view.preview) CHAPTERS.forEach(ch => {
+      const b = document.createElement('button');
+      b.innerHTML = ch.no + '장 <span>' + ch.name + '</span>';
+      b.classList.toggle('active', ch.no === view.chapter);
+      b.setAttribute('aria-label', ch.no + '장 ' + ch.name + ' 완성 모습');
+      b.setAttribute('aria-pressed', ch.no === view.chapter);
+      b.onclick = () => {
         view.chapter = ch.no;
         render();
+        tabs.children[ch.no - 1].focus({ preventScroll: true });
       };
-      box.appendChild(b);
+      tabs.appendChild(b);
     });
-
-    // 지난 시즌 고르기
-    var sel = $('vg-season');
-    if (!sel) return;
-    var c = sess();
-    var keys = c && c.past ? Object.keys(c.past).sort().reverse() : [];
-    sel.hidden = !keys.length;
-    if (!keys.length) return;
-    sel.innerHTML = '<option value="">' + (season() ? season().label : '이번 시즌') + ' (지금)</option>'
-      + keys.map(function (k) {
-        return '<option value="' + k + '">' + (c.past[k].label || k) + ' 다시 보기</option>';
-      }).join('');
+    const sel = $('vg-season'), c = sess(), keys = Object.keys(c?.past || {}).sort().reverse();
+    sel.hidden = view.preview || !keys.length;
+    sel.replaceChildren(new Option(seasonOf().label + ' (지금)', ''));
+    for (const key of keys) sel.add(new Option((c.past[key].label || key) + ' 다시 보기', key));
     sel.value = view.past || '';
-    sel.onchange = function () {
+    sel.onchange = () => {
       view.past = sel.value || null;
       view.chapter = null;
       render();
     };
+    const chapters = $('vg-chapter');
+    const owned = CHAPTERS.filter(ch => chapterUnlocked(ch, d.sp));
+    chapters.replaceChildren(...owned.map(ch => new Option(ch.no + '장 ' + ch.name, ch.no)));
+    chapters.hidden = view.preview || owned.length < 2;
+    chapters.value = view.chapter;
+    chapters.onchange = () => { view.chapter = Number(chapters.value); render(); };
   }
 
-  /* ---------- 오른쪽 위 상태 ---------- */
   function renderStat(c, d) {
-    var el = $('vg-stat');
-    if (!el) return;
-    if (!d.live) {
-      el.className = 'foot-note';
-      el.textContent = '🗓 ' + d.label + ' 다시 보기 · ' + d.sp + 'P (그때 모은 점수)';
-      return;
-    }
-    /* 시즌이 끝나면 마을이 새로 시작한다. 아무 예고 없이 사라지면
-       아이가 자기 마을을 빼앗겼다고 느끼므로 일주일 전부터 눈에 띄게 알린다. */
-    var left = daysLeft();
-    el.className = 'foot-note' + (left <= 7 ? ' vg-soon' : '');
-    el.textContent = c.nick + ' · ' + d.label + ' ' + d.sp + 'P'
-      + ' · 시즌 끝까지 ' + left + '일'
-      + (left <= 7 ? ' — 그다음엔 새 마을을 짓게 돼요 (지금 마을은 다시 볼 수 있어요)' : '')
-      + '   (평생 ' + (c.points || 0) + 'P · Lv.' + (c.level || 1) + ')';
+    const el = $('vg-stat');
+    if (!c) { el.textContent = '혼자 연습할 때도 엽서를 쓸 수 있어요.'; return; }
+    if (!d.live) { el.textContent = d.label + ' 다시 보기 · 그때 모은 ' + d.sp + 'P'; return; }
+    const left = daysLeft();
+    el.classList.toggle('vg-soon', left <= 7);
+    el.textContent = d.label + ' · ' + d.sp + 'P · ' + left + '일 남음 · 누적 ' + (c.points || 0) +
+      'P · 레벨 ' + (c.level || 1) + (left <= 7 ? ' · 곧 새 시즌이에요. 지금 마을은 다시 볼 수 있어요.' : '');
+  }
+
+  function finishPost(index, level) {
+    const ch = CHAPTERS[index], d = viewData();
+    $('post-name').textContent = ch.name + (view.preview ? ' · 미리보기' : '');
+    $('post-chapter').textContent = ch.no + '장 · ' + level + '단계';
+    $('post-line').textContent = LEARNING.POST_LINES[index][level - 1];
+    renderScene(ch, view.preview ? ch.to : d.sp, d, $('post-scene'));
+    $('post-back').onclick = resume;
+    $('post-again').onclick = () => APP.startPost(index);
+    APP.show('post');
   }
 
   /* ---------- 마을 장면 ---------- */
-  function renderScene(ch, p, d) {
-    var scene = $('vg-scene');
+  function renderScene(ch, p, d, scene = $('vg-scene')) {
     if (!scene) return;
     /* 장에 따라 배경이, 시즌에 따라 빛깔이 바뀐다.
        같은 마을을 다시 지어도 시즌이 다르면 다르게 보이라고 넣었다. */
@@ -355,6 +390,8 @@ var VILLAGE = (function () {
     });
     justKey = null;
     scene.innerHTML = html;
+    scene.setAttribute('role', 'group');
+    scene.setAttribute('aria-label', ch.name + (view.preview ? ' 완성 모습' : ' 풍경'));
     // 특별한 날이면 하늘을 갈아끼운다 (지난 시즌을 볼 때는 그대로 둔다)
     if (window.HOLIDAY && d.live) todayHoliday = HOLIDAY.apply(scene, fakeDay);
     else todayHoliday = null;
@@ -377,7 +414,7 @@ var VILLAGE = (function () {
       ? '<span class="vg-cap">' + esc(title) + '</span>' : '';
     return '<div class="vg-item' + (cls ? ' ' + cls : '') + '" style="left:' + s.l + '%;'
       + pos + 'width:' + s.w + '%"'
-      + (title ? ' data-name="' + esc(title) + '" data-tip="' + esc(tipText(title, s, rec)) + '"' : '')
+      + (title ? ' data-name="' + esc(title) + '" aria-hidden="true" data-tip="' + esc(tipText(title, s, rec)) + '"' : ' aria-hidden="true"')
       + '>' + (VILLAGE_ART[key] || fallback(key)) + cap + '</div>';
   }
 
@@ -403,8 +440,10 @@ var VILLAGE = (function () {
   /* ---------- 이 아이콘이 왜 생겼는지 ---------- */
   var DAY = ['일', '월', '화', '수', '목', '금', '토'];
   function tipText(name, s, rec) {
+    if (view.preview || !sess()) return name + ' · ' + s.p + 'P에서 만나요.';
+    if (s.p === 0) return name + ' · 처음부터 함께하는 오두막이에요.';
     var line = name + ' · ' + s.p + 'P 달성';
-    if (!rec || !rec.at) return line + '\n언제 받았는지 기록이 없어요 (기록을 남기기 전에 받은 것)';
+    if (!rec || !rec.at) return line + '\n받은 날짜가 남아 있지 않아요.';
     var d = new Date(rec.at);
     var when = (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + DAY[d.getDay()] + ') '
       + d.getHours() + '시 ' + d.getMinutes() + '분';
@@ -447,28 +486,18 @@ var VILLAGE = (function () {
 
   /* ---------- 아래쪽 다음 목표 ---------- */
   function renderFoot(ch, p, d) {
-    var nx = nextOne(p);
-    var doneCh = p >= ch.to;
-    var msg, ratio;
-
-    if (!d.live) {
-      var got = ch.items.filter(function (m) { return p >= m.p; }).length;
-      msg = '🗓 ' + d.label + '에 지은 마을이에요. ' + ch.no + '장에서 ' + got + '/' + ch.items.length + '개를 모았어요.';
-      ratio = got / ch.items.length;
-    } else if (!nx) {
-      msg = '🏆 다섯 장을 모두 완성했어요! 시즌이 끝날 때까지 이 마을은 그대로 남아요.';
-      ratio = 1;
-    } else if (doneCh) {
-      var nc = chapterOfPoint(p);
-      msg = '🏅 ' + ch.no + '장 「' + ch.name + '」 완성! 지금은 ' + nc.no + '장 「' + josa(nc.name, '」을', '」를') + ' 짓는 중이에요.';
-      ratio = 1;
-    } else {
-      var prev = ch.from;
-      ch.items.forEach(function (m) { if (m.p <= p && m.p > prev) prev = m.p; });
-      ratio = nx.p > prev ? (p - prev) / (nx.p - prev) : 0;
-      msg = '다음 목표: ' + nx.name + '까지 ' + (nx.p - p) + 'P 남음 — 연습하면 포인트가 쌓여요!';
-    }
+    const nx = nextOne(p), preview = view.preview, guest = !sess();
+    const msg = preview ? '완성된 모습이에요. 포인트는 그대로예요.' :
+      guest ? '우리 반에 연결하고 포인트를 모으면 마을이 자라요.' :
+      !d.live ? d.label + '에 지은 마을이에요.' :
+      !nx ? '다섯 장을 모두 완성했어요!' :
+      p >= ch.to ? ch.name + ' 완성 · 지금은 ' + chapterOfPoint(p).name + '을 짓고 있어요.' :
+      nx.name + '까지 ' + (nx.p - p) + 'P 더 모아요.';
+    $('vg-score').textContent = preview ? '미리보기' : guest ? '' : Math.min(p, ch.to) + ' / ' + ch.to + 'P';
     $('vg-next').textContent = msg;
+    $('vg-progress').hidden = preview || guest;
+    $('vg-items').textContent = preview || guest ? '그림 설명' : '모은 그림';
+    const ratio = (p - ch.from) / (ch.to - ch.from);
     $('vg-bar').style.width = Math.round(Math.max(0, Math.min(1, ratio)) * 100) + '%';
 
     /* 오늘이 특별한 날이면 무슨 날인지 한 줄 알려 준다.
@@ -505,6 +534,7 @@ var VILLAGE = (function () {
       if (m.p === ch.to && ch.no < CHAPTERS.length) {
         var nx = CHAPTERS[ch.no];
         setTimeout(function () {
+          if (sess() !== c) return;
           APP.toast('🎊 ' + ch.no + '장 「' + ch.name + '」 완성! 이제 ' + nx.no + '장 「' + josa(nx.name, '」이', '」가') + ' 열렸어요.');
         }, 2600);
       }
@@ -525,7 +555,7 @@ var VILLAGE = (function () {
 
   function updateButton() {
     var b = $('btn-village');
-    if (b) b.hidden = !sess();
+    if (b) b.hidden = false;
   }
 
   /* =========================================================
@@ -572,16 +602,28 @@ var VILLAGE = (function () {
   function openHelp() {
     renderHelpChapters();
     var m = $('vg-help');
-    if (m) m.hidden = false;
+    if (m && !m.open) m.showModal();
   }
   function closeHelp() {
     var m = $('vg-help');
-    if (m) m.hidden = true;
+    if (m) m.close();
     APP.rec.vgHelpSeen = true;
     APP.save();
   }
 
   function init() {
+    if (!$('s-village')) return;
+    $('vg-preview').onclick = function () {
+      view.preview = !view.preview;
+      if (!view.preview) view.chapter = null;
+      render();
+    };
+    $('btn-vg-post').onclick = () => APP.startPost(view.chapter - 1);
+    $('vg-items').onclick = function () {
+      const hints = [...$('vg-scene').querySelectorAll('[data-tip]')].map(el =>
+        '<li><b>' + esc(el.dataset.name) + '</b><small>' + esc(el.dataset.tip).replaceAll('\n', '<br>') + '</small></li>');
+      UI.popup($('vg-title').textContent + ' 그림', hints.length ? '<ul>' + hints.join('') + '</ul>' : '새 장을 열었어요. 첫 그림을 모아 봐요.');
+    };
     var b = $('btn-village');
     if (b) b.onclick = open;
     updateButton();
@@ -605,11 +647,11 @@ var VILLAGE = (function () {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    open: open, render: render, onPoints: onPoints, addPoints: addPoints,
+    open, resume, resetView, render, renderGames, finishPost, onPoints: onPoints, addPoints: addPoints,
     updateButton: updateButton, summary: summary,
     /** 지금 시즌 주머니 — 리포트가 쓴다. 없으면 여기서 만들어 준다
         (시즌제 이전 학생이 마을을 한 번도 안 열었어도 제 값이 나오게) */
-    season: season,
+    season: season, points, nextOne,
     seasonOf: seasonOf, seasonEnd: seasonEnd, daysLeft: daysLeft,
     CHAPTERS: CHAPTERS, TOTAL: ALL.length, LAST_P: LAST_P
   };

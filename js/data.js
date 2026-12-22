@@ -3,6 +3,7 @@
    단어/문장은 "그 단계 자판만으로 칠 수 있는가"를 코드가 자동 판정해
    최소 단계를 계산한다. 손으로 분류하지 않는다.
    ========================================================= */
+if (typeof module !== 'undefined' && module.exports) global.HG = require('./hangul.js');
 var DATA = (function () {
   'use strict';
 
@@ -13,51 +14,51 @@ var DATA = (function () {
     {
       no: 1,
       name: '기본 자리',
-      desc: '양손을 제자리에 올려두고 치는 8개 자리',
+      desc: '양손 검지를 ㄹ과 ㅓ에 올려요. 기본 자리는 7개예요.',
       newKeys: ['a', 's', 'd', 'f', 'j', 'k', 'l'],
       hint: '왼손 ㅁㄴㅇㄹ · 오른손 ㅓㅏㅣ'
     },
     {
       no: 2,
       name: '왼손 윗줄',
-      desc: '왼손 네 손가락을 한 칸 위로 뻗는다',
+      desc: '왼손을 한 칸 위로 올려요.',
       newKeys: ['q', 'w', 'e', 'r'],
       hint: '+ ㅂㅈㄷㄱ'
     },
     {
       no: 3,
       name: '오른손 윗줄',
-      desc: '오른손 네 손가락을 한 칸 위로 뻗는다',
+      desc: '오른손을 한 칸 위로 올려요.',
       newKeys: ['u', 'i', 'o', 'p'],
       hint: '+ ㅕㅑㅐㅔ'
     },
     {
       no: 4,
       name: '아랫줄',
-      desc: '왼손을 한 칸 아래로 내린다',
+      desc: '손가락을 한 칸 아래로 내려요.',
       newKeys: ['z', 'x', 'c', 'v', 'm'],
       hint: '+ ㅋㅌㅊㅍ ㅡ'
     },
     {
       no: 5,
       name: '검지 뻗기',
-      desc: '두 검지를 안쪽으로 뻗는다. 여기까지면 모든 글자를 칠 수 있다',
+      desc: '두 검지를 자판 안쪽으로 뻗어요.',
       newKeys: ['t', 'g', 'b', 'y', 'h', 'n'],
       hint: '+ ㅅㅎ ㅗㅛㅜㅠ'
     },
     {
       no: 6,
       name: '윗글쇠',
-      desc: '왼손 새끼로 Shift를 누른 채 친다',
+      desc: '반대쪽 손으로 Shift를 누른 채 쳐요.',
       newKeys: ['Q', 'W', 'E', 'R', 'T', 'O', 'P'],
       hint: '+ ㅃㅉㄸㄲㅆ ㅒㅖ'
     },
     {
       no: 7,
-      name: '전체 실전',
-      desc: '겹받침과 겹모음까지 들어간 긴 낱말',
+      name: '겹모음과 겹받침',
+      desc: '한 글자 안에서 두 글쇠를 이어 쳐요.',
       newKeys: [],
-      hint: '자판 전체 · 어려운 낱말'
+      hint: 'ㅘ ㅟ ㄺ ㄼ'
     }
   ];
 
@@ -545,6 +546,5 @@ var DATA = (function () {
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
-  global.HG = require('./hangul.js');
   module.exports = DATA;
 }

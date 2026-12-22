@@ -1,0 +1,1167 @@
+/* 연습과 수업 화면. 게임 무대에 들어가면 기존 게임별 스타일을 사용한다. */
+@font-face {
+  font-family: Pretendard;
+  src: url("../fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-display: swap;
+}
+html:has(body.light) { height:auto;overflow:auto }
+body.light { height:auto;overflow:visible;zoom:1;--text:var(--ink);--dim:var(--quiet);--dim2:var(--quiet);
+  --panel:white;--panel2:#edf3fc;--bg2:#f3f6fa;--accent:var(--blue);--accent-d:var(--blue);--warn:var(--bad);--gold:#855100;--violet:#553caa }
+body.light #app { height:auto;min-height:100vh;min-height:100dvh }
+body.light #main { display:flex;flex:1;flex-direction:column;min-width:0 }
+body.light .screen { height:auto }
+body.light .screen:not(.on),body.light [hidden] { display:none!important }
+body.light .screen.on { display:block }
+body.light .screen.on.practice { display:flex }
+body.light dialog.renew-pop { margin:auto }
+body.light:has(dialog[open],.modal:not(dialog):not([hidden])) { overflow:hidden }
+
+
+/* 공통 요소, 홈과 단계 선택 */
+body.light { --paper:#f8f8f4;--white:#fff;--ink:#172c45;--quiet:#506077;--line:#d6dee6;
+ --blue:#174fb5;--wash:#e5eeff;--key:#ffda72;--ok:#106447;--bad:#a12c23;--focus:#173e90;
+ --pad:clamp(24px,5.4vw,88px);--max:1176px;--radius:12px;--gap:32px;
+ font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;color:var(--ink);
+ font-size:18px;line-height:1.45;letter-spacing:-.02em;font-weight:500;font-variant-numeric:tabular-nums;
+ background:var(--paper);font-synthesis:none;word-break:keep-all;overflow-wrap:anywhere; }
+body.light * { box-sizing:border-box }
+body.light a, body.light button, body.light input, body.light select, body.light summary:not(#tdg-slot summary) { font:inherit;color:inherit;letter-spacing:inherit }
+body.light a { text-decoration:none }
+body.light button, body.light select, body.light input { min-width:0;border:0;border-radius:8px;background:none }
+body.light button, body.light a.link, body.light select, body.light summary:not(#tdg-slot summary) { cursor:pointer;min-height:44px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:670;font-size:18px;transition:background-color .14s,color .14s,transform .14s }
+body.light button svg, body.light .icon { flex:none;display:inline-block;vertical-align:middle }
+body.light button:active { transform:translateY(1px) }
+body.light :focus-visible { outline:3px solid var(--focus);outline-offset:3px }
+body.light [tabindex="-1"]:focus { outline:0 }
+body.light button:disabled { color:var(--quiet);opacity:.65;cursor:default }
+body.light .sr, body.light #skip:not(:focus) { clip:rect(0 0 0 0);clip-path:inset(50%);height:1px;width:1px;overflow:hidden;position:absolute;white-space:nowrap }
+body.light #skip:focus { position:fixed;top:4px;left:8px;z-index:10;background:white;padding:12px 20px }
+body.light b, body.light strong { font-weight:720 }
+body.light img { display:block;max-width:100% }
+body.light h1, body.light h2, body.light h3 { letter-spacing:-.04em;text-wrap:balance;line-height:1.24 }
+body.light h1 { font-size:clamp(34px,3vw,46px);font-weight:770 }
+body.light h2 { font-size:25px;font-weight:730 }
+body.light h3 { font-weight:700;font-size:21px }
+body.light .small, body.light small { font-size:15px;line-height:1.48;font-weight:520;color:var(--quiet) }
+body.light small { display:block }
+body.light .blue { color:var(--blue) }
+body.light .danger { color:var(--bad)!important }
+body.light .green { color:var(--ok)!important }
+body.light .sub { font-size:19px;color:var(--quiet);margin-top:12px }
+body.light .wrap { width:min(calc(100% - 2 * var(--pad)),var(--max));margin-inline:auto }
+body.light .row, body.light .actions, body.light .headerbar, body.light .headact, body.light .titleline, body.light .teacher-head, body.light .popactions, body.light .line-title, body.light .game-actions, body.light .town-links, body.light .report-note, body.light .teacher-bottom { display:flex;align-items:center;gap:16px;min-width:0 }
+body.light .between, body.light .line-title, body.light .titleline, body.light .teacher-head, body.light .report-note, body.light .teacher-bottom { justify-content:space-between }
+body.light .actions, body.light .popactions, body.light .game-actions { flex-wrap:wrap }
+body.light :where(.screen.wrap) { padding:clamp(26px,4.7vh,70px) 0 34px }
+body.light :where(.screen.wrap) { margin-block:auto }
+body.light .titleline, body.light .teacher-head { margin-bottom:28px }
+body.light .titleline .eyebrow, body.light .teacher-head .eyebrow, body.light .scene-head .eyebrow { margin-bottom:8px }
+body.light .eyebrow { font-size:18px;color:var(--blue);font-weight:700;display:flex;align-items:center;gap:12px }
+body.light .eyebrow i { width:5px;height:5px;background:currentColor;border-radius:50% }
+body.light .primary { color:#fff;background:var(--blue);min-height:56px;padding:13px 24px;gap:22px;border-radius:12px;font-weight:690;font-size:20px }
+body.light .primary:focus-visible { outline-offset:4px }
+body.light .link, body.light a.link, body.light .borderless { padding:6px 4px;gap:6px;min-height:44px }
+body.light .link, body.light a.link { color:var(--blue);font-weight:670 }
+body.light .soft, body.light .account, body.light .opt, body.light .outline-light { background:white;border:1px solid #becbd7;padding:10px 18px }
+body.light .soft, body.light .outline-light { min-height:48px }
+body.light .iconbtn { padding:8px;width:44px;min-height:44px }
+body.light .mast { background:var(--white);border-bottom:1px solid var(--line) }
+body.light .headerbar { height:78px;justify-content:space-between;gap:24px }
+body.light .brand { font-size:24px;font-weight:790;gap:12px;letter-spacing:-.05em;padding:3px 0 }
+body.light .mast nav { display:flex;align-self:stretch;gap:clamp(12px,2vw,36px) }
+body.light .mast nav button { padding-inline:9px;position:relative;font-weight:620;color:var(--quiet) }
+body.light .mast nav .on { color:var(--blue);font-weight:760 }
+body.light .mast nav .on::after { position:absolute;content:"";bottom:0;left:6px;right:6px;height:4px;background:var(--blue);border-radius:8px 8px 0 0 }
+body.light .headact { gap:20px }
+body.light .headact button { font-size:17px }
+body.light .account { border-color:var(--line);min-height:44px;padding:8px 14px }
+body.light .account.alert { color:var(--bad) }
+body.light .headact .borderless { color:var(--quiet) }
+body.light .board :focus-visible, body.light .veil :focus-visible { outline-color:var(--key);outline-offset:0 }
+body.light .track { width:100%;height:9px;background:#dce3ec;border-radius:12px;overflow:hidden }
+body.light .track i { display:block;height:100%;background:currentColor;border-radius:inherit }
+body.light .alertline { display:flex;align-items:center;justify-content:space-between;gap:20px;background:#fff1dd;color:#80320b;padding:10px 18px;margin-bottom:20px;border-radius:12px }
+body.light .alertline>div { display:flex;gap:12px;align-items:center }
+body.light .alertline button { border-color:#debb8b;font-size:17px;flex-shrink:0 }
+body.light .home { padding:clamp(16px,3.45vh,55px) 0 8px }
+body.light .lead { display:grid;grid-template-columns:.91fr 1.09fr;gap:4.5%;align-items:center;padding:0 2.6% 0 .3%;margin:0 0 clamp(22px,4.5vh,64px) }
+body.light .welcome .eyebrow { font-size:21px;gap:12px }
+body.light .welcome h1 { font-size:clamp(52px,4.9vw,74px);line-height:1.14;margin:15px 0 12px;letter-spacing:-.055em;font-weight:790 }
+body.light .welcome h1.long-title { font-size:clamp(38px,3.65vw,56px) }
+body.light .welcome p { font-size:clamp(20px,1.67vw,25px);font-weight:510;color:var(--quiet) }
+body.light .welcome .actions { gap:24px;margin-top:clamp(24px,4.6vh,51px) }
+body.light .welcome .primary { height:61px;padding:14px 27px;font-size:22px;gap:26px }
+body.light .welcome .link { color:var(--ink) }
+body.light .kbd-hero { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:17px;min-height:260px }
+body.light .legend, body.light .legend>span { display:flex;align-items:center }
+body.light .legend { font-size:16px;gap:10px;line-height:1.4 }
+body.light .legend>span { width:17px;height:17px;background:var(--key);border:1px solid #c9901e;border-radius:5px;box-shadow:0 2px 0 #d4a13d;transform:translateY(-1px) }
+body.light .legend strong { color:var(--quiet);font-weight:580 }
+body.light .legend b { font-size:18px;letter-spacing:.12em }
+body.light .paper-text { background:white;width:100%;padding:clamp(20px,3vw,42px);border-radius:16px;border:1px solid var(--line);box-shadow:0 5px 0 #e0e6eb }
+body.light .paper-text span { color:var(--blue);font-size:17px }
+body.light .paper-text p { font-size:22px;line-height:1.6;margin-top:12px }
+body.light .keyboard { width:min(100%,720px);background:#c8d6e8;border:1px solid #a5b9d2;padding:2.2% 2.5% 2.5%;border-radius:20px;box-shadow:0 5px 0 #99adc4;container-type:inline-size;margin-bottom:5px;user-select:none }
+body.light .keyrow { display:flex;align-items:stretch;width:100% }
+body.light .keyrow+.keyrow { margin-top:1.36% }
+body.light .letterkey { display:flex;position:relative;margin-inline:.35cqw;flex:0 0 calc(7.4074cqw * var(--unit,1) - .7cqw);min-width:0;align-items:center;justify-content:center;background:#fff;box-shadow:0 .55cqw 0 #99aec5;border:1px solid #b0c2d7;border-radius:1.4cqw;height:8.63cqw;color:var(--ink);font-size:4.1cqw;line-height:1;font-weight:700 }
+body.light .letterkey strong { font-weight:720;transform:translate(.18cqw,.63cqw) }
+body.light .letterkey small { position:absolute;left:.5cqw;top:.53cqw;color:inherit;font-size:1.86cqw;font-weight:620;line-height:1 }
+body.light .letterkey.known { background:#fcfdff }
+body.light .letterkey.faint { color:#506580;background:#e7eef7 }
+body.light .letterkey.faint strong { font-weight:560 }
+body.light .letterkey.active { color:#122945;background:var(--key);border:1px solid #be8818;box-shadow:0 .55cqw 0 #bf8c25;z-index:1 }
+body.light .letterkey.ridge::after { content:"";height:.4cqw;width:2cqw;position:absolute;background:currentColor;opacity:.68;bottom:.38cqw;border-radius:6px }
+body.light .letterkey.side { font-size:1.95cqw;letter-spacing:-.01em;font-weight:650 }
+body.light .letterkey.side:not(.active) { color:#435973;background:#dde7f2 }
+body.light .letterkey.side[data-side="Enter"] { font-size:2.18cqw }
+body.light .letterkey.side[data-side="Ls"], body.light .letterkey.side[data-side="Rs"] { font-size:2.44cqw }
+body.light .row2 .side:nth-last-child(2), body.light .row2 .side:nth-last-child(3), body.light .row3 .side:nth-last-child(3), body.light .row3 .side:nth-last-child(4) { font-size:3.5cqw }
+body.light .bottomrow { padding:0 }
+body.light .bottomrow .letterkey { height:6.05cqw;font-size:2.6cqw;letter-spacing:.01em;font-weight:640 }
+body.light .bottomrow .space { flex:0 0 46.3%;margin-left:21.2% }
+body.light .keyline, body.light kbd { display:flex;align-items:center;justify-content:center }
+body.light .keyline { justify-content:flex-start;gap:8px;flex-wrap:wrap }
+body.light .keyline .sep { width:3px }
+body.light kbd { height:52px;min-width:52px;font-family:inherit;background:#fff;color:var(--ink);font-size:26px;font-weight:700;border-radius:9px;border:1px solid #afbed0;box-shadow:0 3px 0 #c1cddd }
+body.light .goalblock { background:#e5edfa;display:grid;align-items:center;padding:22px 30px;grid-template-columns:1fr 1.1fr 1.13fr;gap:4%;border-radius:16px }
+body.light .goal-summary>span, body.light .goal-tail, body.light .goal-tail strong { display:flex;align-items:center;gap:9px }
+body.light .goal-summary>span, body.light .goal-tail strong { font-weight:710;color:var(--blue) }
+body.light .goal-summary strong { display:block;font-size:20px;font-weight:700;margin-top:4px }
+body.light .progressbox .row { font-size:16px;margin-bottom:11px }
+body.light .progressbox .row b { font-weight:600 }
+body.light .progressbox .track { background:#c5d4e9 }
+body.light .goal-tail { justify-content:space-between;gap:8px }
+body.light .goal-tail strong { font-size:22px;letter-spacing:-.03em;max-width:62% }
+body.light .goal-tail .link { color:var(--ink);font-size:17px;flex-shrink:0 }
+body.light .home-options { display:grid;grid-template-columns:1fr 31%;gap:5%;align-items:end;margin-top:clamp(18px,4vh,50px) }
+body.light .other h2 { font-size:21px;margin-bottom:13px }
+body.light .mode-list { display:grid;grid-template-columns:repeat(4,1fr);gap:10px }
+body.light .mode-list button { min-height:62px;border:1px solid #c6d1de;background:#fff;gap:10px;font-weight:630;border-radius:11px }
+body.light .mode-list .icon { color:var(--quiet) }
+body.light .mode-list .is-choice, body.light .lvlist .is-choice { box-shadow:0 0 0 1px var(--blue) inset;background:#f4f8ff;border-color:var(--blue);color:var(--blue) }
+body.light .mode-list .is-choice .icon { color:var(--blue) }
+body.light .peek { position:relative;display:flex;justify-content:flex-start;gap:14px;min-height:95px;padding:8px 0 8px 24px;background:transparent;border-left:1px solid var(--line);border-radius:0;text-align:left }
+body.light .peek>.icon { margin-left:auto }
+body.light .peektext b { font-size:20px }
+body.light .peektext small { font-size:17px;margin-top:3px }
+body.light .sketch { display:block;width:81px;height:81px;flex:none }
+body.light .sketch svg, body.light .tiny-art svg { display:block;width:100%;height:100% }
+body.light dialog.renew-pop { padding:0;border:1px solid var(--line);color:var(--ink);width:min(510px,calc(100% - 32px));border-radius:18px;max-height:90dvh;box-shadow:0 16px 80px #0c203d32 }
+body.light dialog.renew-pop.widepop { width:min(680px,calc(100% - 32px)) }
+body.light dialog.renew-pop.bigpop { width:min(980px,calc(100% - 32px)) }
+body.light dialog.renew-pop::backdrop { background:#14294177 }
+body.light .pophead { padding:20px 24px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1 }
+body.light .pophead h2 { font-size:26px }
+body.light .popbody { padding:23px 26px 28px }
+body.light .popbody p, body.light .popbody ul, body.light .popbody .callout { margin-bottom:18px }
+body.light .popbody ul { padding-left:22px }
+body.light .popbody li { margin-bottom:10px }
+body.light .popbody>:last-child { margin-bottom:0 }
+body.light .popbody .callout { background:#eef3fb;color:#30435e;padding:15px 17px;border-radius:10px;font-size:17px }
+body.light .popactions { justify-content:flex-end;margin-block:22px 14px }
+body.light .popactions .primary { font-size:18px;min-height:48px;padding:10px 18px }
+body.light .popbody .big-sub { font-size:25px;margin:15px 0 }
+body.light .choices { display:grid;grid-template-columns:1fr 1fr;gap:10px }
+body.light .opt { justify-content:space-between;gap:10px;text-align:left;padding:13px 16px;line-height:1.42 }
+body.light .opt small { margin-top:2px }
+body.light .lvlist { display:grid;gap:9px }
+body.light .lvlist button, body.light .lvlist p { display:flex;gap:16px;align-items:center;justify-content:flex-start;padding:11px 16px;text-align:left;border:1px solid var(--line);height:auto;min-height:56px;margin:0 }
+body.light .lvno { font-size:21px;font-weight:800;color:var(--blue) }
+body.light .lvkeys, body.light .lvlist p span { margin-left:auto;letter-spacing:.07em;color:var(--quiet) }
+body.light .popbody pre { font-size:13px;white-space:pre-wrap }
+body.light .full-game { margin-bottom:14px;width:100%;border-radius:8px }
+
+/* 학생 활동 */
+/* 입력 */
+body.light .practice { flex:1;display:flex;flex-direction:column;padding-top:12px;padding-bottom:8px }
+body.light .playhead, body.light .playlabel, body.light .live, body.light .practice-tools, body.light .keyhelp, body.light .result-info, body.light .key-tip, body.light .view-prize, body.light .mode-summary, body.light .note, body.light .checkrow { display:flex;align-items:center;gap:16px }
+body.light .playhead, body.light .live, body.light .practice-tools, body.light .result-info { justify-content:space-between }
+body.light .playhead { padding-bottom:14px }
+body.light .playlabel h1 { font-size:23px }
+body.light .playlabel span { color:var(--quiet) }
+body.light .count, body.light .playhead button { min-width:96px }
+body.light .count { text-align:right;color:var(--blue);font-weight:700;font-size:20px }
+body.light .practice .track { height:7px }
+body.light .practice-sheet { width:min(100%,990px);margin:auto;display:flex;flex-direction:column;gap:clamp(12px,2.6vh,38px);padding:18px 0 }
+body.light .practice-sheet .live { color:var(--quiet);font-size:17px }
+body.light .exercise { text-align:center }
+body.light #target { font-size:clamp(32px,3.55vw,52px);letter-spacing:.026em;line-height:1.48;font-weight:700;word-spacing:.22em;white-space:pre-wrap;color:#425775;min-height:1.48em;margin-bottom:.4em;overflow-wrap:anywhere }
+body.light .dense #target { font-size:clamp(25px,2.28vw,36px) }
+body.light .nowchar, body.light .badchar { background:var(--key);color:var(--ink);box-shadow:inset 0 -.08em 0 var(--ink);border-radius:.13em }
+body.light .badchar { background:#ffe4da;box-shadow:inset 0 -.08em 0 var(--bad);color:var(--bad) }
+body.light .rightchar { color:#13674f }
+body.light #typein { font-size:clamp(28px,2.92vw,46px);letter-spacing:.025em;word-spacing:.22em;width:100%;min-height:76px;padding:7px 15px 9px;background:white;border-radius:12px;text-align:center;box-shadow:0 0 0 2px #93a5b9 inset;line-height:1.45 }
+body.light .dense #typein { font-size:clamp(23px,2.14vw,33px);word-spacing:.12em }
+body.light #typein:focus { box-shadow:0 0 0 2px var(--blue) inset;outline:4px solid #cfddfc;outline-offset:1px }
+body.light #typein[aria-invalid=true] { box-shadow:0 0 0 2px var(--bad) inset;outline-color:#ffe1d8 }
+body.light #hintline { margin-top:12px;min-height:28px;font-size:19px;font-weight:620;color:var(--quiet) }
+body.light .guide { width:min(100%,clamp(480px,79vh,810px));margin-inline:auto;display:grid;gap:16px }
+body.light .keyhelp { justify-content:center;color:var(--quiet);min-height:34px;font-size:19px }
+body.light .keyhelp b { font-size:22px;color:var(--ink) }
+body.light .practice-tools { border-top:1px solid var(--line);gap:20px;padding-top:6px }
+body.light .practice-tools button { font-size:16px }
+/* 결과 */
+body.light .result-inner { max-width:960px;margin:auto }
+body.light .result .eyebrow { margin-bottom:12px }
+body.light .result h1 { font-size:clamp(32px,3.25vw,50px) }
+body.light .result-tip { display:grid;grid-template-columns:auto 1fr;gap:14px 30px;padding:28px 32px;margin:28px 0;background:#e5edfa;border-radius:18px;align-items:center }
+body.light .result-tip .actions { justify-content:flex-end;gap:20px }
+body.light .result-tip .small { grid-column:1/-1;margin:0 }
+body.light .key-tip { gap:19px }
+body.light .key-tip kbd { height:67px;min-width:67px;font-size:37px;background:var(--key);border-color:#c39229;box-shadow:0 4px 0 #c99b42 }
+body.light .key-tip span { font-size:17px;color:var(--quiet);font-weight:580 }
+body.light .key-tip p { font-size:25px;font-weight:730;word-spacing:.14em }
+body.light .result-info { border-top:1px solid var(--line);padding-top:23px;gap:20px }
+body.light .result-info .actions { gap:20px;margin-top:5px }
+body.light .result-info b { font-weight:650;font-size:20px }
+body.light .result-info .link { font-size:17px }
+body.light .view-prize { background:white;border:1px solid var(--line);padding:14px 20px;border-radius:14px;text-align:left }
+body.light .view-prize small { font-size:16px;font-weight:580;margin-top:3px }
+body.light .tiny-art { display:block;width:58px;height:58px }
+body.light .metrics { display:flex;gap:0;margin:22px 0 30px }
+body.light .metric { flex:1;padding:0 24px;border-right:1px solid var(--line);align-self:stretch }
+body.light .metric:last-child { border:0 }
+body.light .metric:first-child { padding-left:0 }
+body.light .metric dt { font-size:17px;color:var(--quiet);font-weight:560 }
+body.light .metric dd { font-size:clamp(28px,2.6vw,40px);font-weight:760;letter-spacing:-.04em;margin-top:2px }
+body.light .report-grid { display:grid;grid-template-columns:1.55fr 1fr;gap:4%;border-top:1px solid var(--line);padding-block:32px 24px }
+body.light .report-grid h2 { font-size:24px }
+body.light .records .metrics { margin:28px 0 }
+body.light .records .metric dd { font-size:clamp(26px,2.1vw,35px) }
+body.light .personal { padding:24px 28px 14px;background:white;border:1px solid var(--line);border-radius:18px }
+body.light .personal .row strong { font-size:23px;color:var(--blue) }
+body.light .personal .small { margin:10px 0 16px }
+body.light .checkrow { border-top:1px solid var(--line);gap:14px;min-height:70px }
+body.light .checkrow svg { color:var(--blue) }
+body.light .checkrow b { margin-left:auto;font-size:18px }
+body.light .checkrow small { margin-top:3px;font-size:14px }
+body.light .note { gap:10px;align-items:flex-start;color:var(--quiet);font-size:16px;line-height:1.55 }
+body.light .note svg { margin-top:2px }
+body.light .line-title { margin-top:25px;border-top:1px solid var(--line);padding:18px 0 }
+body.light .mode-summary { gap:24px;flex-wrap:wrap }
+body.light .mode-summary b { color:var(--blue);padding-left:4px }
+body.light .report-note { justify-content:flex-start;gap:32px;border-top:1px solid var(--line);padding-top:14px }
+body.light .report-note button { font-size:17px;color:var(--quiet) }
+/* 마을, 작품 */
+body.light .village { padding-block:clamp(20px,4.2vh,52px) 16px }
+body.light .village-grid { display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:clamp(24px,3.1vw,48px) }
+body.light .scene-head { margin-bottom:18px }
+body.light .scene-head .link { font-size:17px }
+body.light .meadow { width:100%;aspect-ratio:1.94;position:relative;overflow:hidden;background:#c5e5f8;border-radius:18px;isolation:isolate }
+body.light .town-bottom { margin-top:19px }
+body.light .town-bottom .row { font-size:19px;gap:10px }
+body.light .town-bottom .track { margin-top:11px }
+body.light .village-side { border-left:1px solid #c9d3dd;padding-left:clamp(24px,3.1vw,48px);display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,3.8vh,52px) }
+body.light .today-side h2 { margin:12px 0 22px;font-size:clamp(29px,2.45vw,39px) }
+body.light .today-side .primary { width:100%;margin-top:26px;justify-content:space-between }
+body.light .today-side .keyline { gap:6px }
+body.light .today-side kbd { flex:0 1 50px;min-width:0;height:auto;aspect-ratio:1;font-size:clamp(18px,1.8vw,26px) }
+body.light .works { border-top:1px solid var(--line);padding-top:26px }
+body.light .works h2 { margin:0 0 14px;font-size:23px }
+body.light .workrow { width:100%;border-radius:0;padding:13px 0;border-bottom:1px solid var(--line);text-align:left }
+body.light .workrow b { margin-right:auto;font-size:19px }
+body.light .workrow span { font-weight:540;color:var(--quiet);font-size:16px }
+body.light .works .link { margin-top:12px }
+body.light .town-links { gap:24px;justify-content:flex-start;margin-top:12px }
+body.light .town-links button { font-size:16px;color:var(--quiet) }
+body.light .chapters { display:flex;justify-content:space-between;gap:5px;margin-top:12px }
+body.light .chapters button { font-size:16px;flex:1;padding-inline:5px;gap:5px;white-space:nowrap }
+body.light .chapters .active { background:var(--blue);color:white }
+body.light .games { padding:clamp(19px,3.8vh,46px) 0 22px }
+body.light .games .titleline { margin-bottom:17px }
+body.light .seg, body.light .filters { display:flex;gap:5px;padding:4px;background:#e4eaf1;border-radius:11px }
+body.light .seg button, body.light .filters button { min-height:44px;padding:7px 18px;color:var(--quiet);font-size:17px }
+body.light .seg .selected, body.light .filters .selected { background:white;color:var(--blue);box-shadow:0 1px 4px #263c5d26 }
+body.light .games-layout { display:grid;grid-template-columns:minmax(0,1.3fr) minmax(395px,1fr);gap:4%;border-top:1px solid var(--line);padding-top:18px }
+body.light .game-title, body.light .gallery-head { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:35px;margin-bottom:12px }
+body.light .game-title span, body.light .gallery-head span:nth-child(2) { font-size:16px;color:var(--quiet) }
+body.light .gallery-head { font-weight:650 }
+body.light .gallery-head span:nth-child(2) { font-size:15px;font-weight:510 }
+body.light .game-image { padding:0;background:#0c182b;border-radius:15px;overflow:hidden;position:relative;display:flex;justify-content:center;width:100%;max-height:clamp(214px,39vh,410px) }
+body.light .game-image img { width:100%;height:auto;max-height:inherit;object-fit:contain }
+body.light .game-image span { position:absolute;bottom:10px;right:10px;display:flex;align-items:center;gap:7px;background:#112742ed;color:white;font-size:15px;padding:7px 12px;border-radius:7px }
+body.light .game-desc { font-size:18px;line-height:1.48;margin-block:15px;min-height:2.96em }
+body.light .game-actions .primary { min-height:50px;font-size:18px;padding:10px 20px }
+body.light .game-list { display:grid }
+body.light .game-list button { display:flex;text-align:left;gap:14px;border-top:1px solid var(--line);border-radius:0;width:100%;min-height:clamp(45px,6.45vh,62px);padding:8px 10px }
+body.light .game-list .num, body.light .row-name .num { font-size:15px;color:var(--quiet);font-weight:540;width:22px;text-align:center }
+body.light .game-list b { font-size:18px;font-weight:640 }
+body.light .game-list .gtag { font-size:15px;font-weight:570;color:var(--quiet);margin-left:auto }
+body.light .game-list .selected { color:var(--blue);background:var(--wash);border-radius:7px }
+body.light .game-list .selected b { font-weight:760 }
+body.light .game-list button:last-child { border-bottom:1px solid var(--line) }
+body.light .blocked { width:min(100%,800px);margin:auto }
+body.light .blocked h1 { margin:18px 0 }
+body.light .blocked p { color:var(--quiet);font-size:20px;margin-bottom:10px }
+body.light .blocked .actions { margin-top:28px }
+
+/* 교사 화면 */
+/* 교사와 전자칠판 */
+body.light .teacher { padding:clamp(19px,3.2vh,42px) 0 6px }
+body.light .teacher-head { margin-bottom:18px }
+body.light .teacher-head .primary { min-height:50px;font-size:18px }
+body.light .teacher-opts, body.light .teacher-tools { display:flex;align-items:center;justify-content:space-between;gap:22px }
+body.light .teacher-opts { border-block:1px solid #ccd6df;padding:11px 0;justify-content:flex-start }
+body.light .teacher-opts>label { display:flex;gap:2px;align-items:center;margin-left:auto }
+body.light .teacher-opts button, body.light .teacher-opts select { font-size:17px;font-weight:570 }
+body.light .teacher-opts b { color:var(--blue);font-weight:700 }
+body.light .teacher-opts .setting { padding:6px 8px }
+body.light .teacher-tools { padding:18px 0 15px }
+body.light .filters button { gap:10px;min-width:96px }
+body.light .filters b { font-size:19px }
+body.light .table-outer { background:white;border:1px solid var(--line);border-radius:15px;overflow:hidden }
+body.light .table-outer table { width:100%;border-collapse:collapse;text-align:left }
+body.light .table-outer tr { border-bottom:1px solid #e2e7ef }
+body.light .table-outer tbody tr:last-child { border-bottom:none }
+body.light .table-outer th, body.light .table-outer td { padding:2px 16px;vertical-align:middle;line-height:1.4 }
+body.light .table-outer th { font-weight:610 }
+body.light .table-outer thead th { background:#eaf0f7;color:#3d536d;font-size:16px;height:42px }
+body.light .table-outer thead th:first-child { padding-left:28px }
+body.light .table-outer th:first-child { width:18% }
+body.light .table-outer td:last-child { width:64px;text-align:right }
+body.light .table-outer td:nth-child(2) { width:18% }
+body.light .table-outer td:nth-child(3), body.light .table-outer td:nth-child(4) { width:15% }
+body.light .table-outer tbody td { height:clamp(50px,6.85vh,74px);font-size:18px }
+body.light .row-name { gap:16px;padding:4px }
+body.light .table-outer td.status-cell { font-weight:660;font-size:17px }
+body.light .status-cell.help { color:#90490f }
+body.light .status-cell.done { color:var(--ok) }
+body.light .status-cell.empty { color:var(--quiet) }
+body.light .status-cell svg { margin-right:3px }
+body.light .empty-state { padding:25px;text-align:center;line-height:1.6 }
+body.light .teacher-bottom { color:var(--quiet);font-size:16px;margin-top:8px }
+body.light .teacher-bottom button { font-size:16px }
+body.light .board, body.light .veil { background:#122b46;color:#f8f9fc;min-height:100vh;min-height:100dvh;width:100%;padding:4vh 6vw;display:flex;flex-direction:column;align-items:center }
+body.light .board-head, body.light .board-prompt, body.light .board-foot { display:flex;align-items:center;gap:30px }
+body.light .board-head, body.light .board-foot { width:100%;justify-content:space-between }
+body.light .board-head>div { display:flex;align-items:center;gap:18px;font-size:clamp(22px,1.65vw,32px);font-weight:700 }
+body.light .board-head>div span { font-weight:490;color:#c7d9e8;font-size:.88em }
+body.light .outline-light { transition:transform .14s;background:transparent;border:2px solid #8aaac9;color:white;font-size:clamp(18px,1.5vw,30px) }
+body.light .board-body { margin-block:auto;display:flex;flex-direction:column;align-items:center;gap:clamp(14px,3vh,42px);padding:32px 0 }
+body.light .board .eyebrow { color:#b6d0fe;font-size:clamp(26px,2.1vw,46px) }
+body.light .board h1 { font-size:clamp(68px,8.4vw,171px);text-align:center;letter-spacing:.005em;word-spacing:.12em;line-height:1.25 }
+body.light .board-prompt { justify-content:center }
+body.light .board-prompt span { font-size:clamp(28px,2.75vw,58px);letter-spacing:.12em;color:#ffda72;font-weight:750;flex-shrink:0 }
+body.light .board-prompt b { font-size:clamp(24px,2.05vw,42px);font-weight:570 }
+body.light .board .primary { margin-top:16px;font-size:clamp(22px,1.6vw,33px);background:#f9fbff;color:#153a69;padding:13px 32px }
+body.light .board-foot { border-top:2px solid #6a879f;padding-top:3.2vh;justify-content:flex-start;gap:7vw }
+body.light .board-foot>div:first-child { margin-right:auto }
+body.light .board-foot small { display:block;font-size:clamp(22px,1.6vw,34px);color:#c3dbf5 }
+body.light .board-foot strong, body.light .board-foot b { font-size:clamp(32px,2.7vw,60px);line-height:1.4 }
+body.light .board-foot b { color:var(--key) }
+body.light .cover { margin:auto;text-align:center }
+body.light .cover h1 { margin:20px 0 }
+body.light .cover p { font-size:clamp(21px,1.7vw,32px);color:#c7dcec }
+body.light .cover .actions { justify-content:center;margin-top:32px }
+body.light .cover .soft { color:var(--ink);min-height:52px }
+@media (hover:hover) {
+  body.light button:not(.primary,.brand,.peek,.game-image,.active,.selected,.is-choice,.outline-light):hover { background:#e6edf6;color:var(--blue) }
+  body.light .primary:hover { background:#103f98 }
+  body.light .board .primary:hover, body.light .outline-light:hover { color:#162e4c;background:var(--key) }
+  body.light .game-image:hover img { opacity:.9 }
+  body.light .peek:hover, body.light .link:hover, body.light a.link:hover { color:#103a93;text-decoration:underline;text-underline-offset:4px }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.light * { animation:none!important;transition:none!important;scroll-behavior:auto!important }
+}
+
+/* 화면 크기별 배치 */
+body.light .sr { pointer-events:none }
+body.light .chapters button { min-width:44px }
+@media (min-width:900px) and (max-height:850px) {
+  body.light .headerbar { height:68px }
+  body.light .home { padding-block:clamp(13px,2.65vh,22px) 7px }
+  body.light .home .lead { margin-bottom:clamp(20px,3.5vh,32px) }
+  body.light .home-options { margin-top:clamp(17px,3vh,25px) }
+  body.light .goalblock { padding-block:18px }
+  body.light .home:has(.alertline) { padding-top:10px }
+  body.light .home:has(.alertline) .kbd-hero { width:min(100%,515px);justify-self:center;min-height:0;gap:12px }
+  body.light .home:has(.alertline) .welcome .actions { margin-top:18px }
+  body.light .home:has(.alertline) .welcome h1 { font-size:52px;margin:10px 0 }
+  body.light .home:has(.alertline) .lead { margin-bottom:15px }
+  body.light .home:has(.alertline) .goalblock { padding-block:13px }
+  body.light .home:has(.alertline) .home-options { margin-top:12px }
+  body.light .alertline { padding-block:7px;margin-bottom:12px }
+  body.light .result, body.light .records, body.light .games, body.light .village { padding-block:20px 12px }
+  body.light .result .eyebrow { margin-bottom:8px }
+  body.light .result-tip { margin:21px 0;padding:24px 26px }
+  body.light .result-info { padding-top:15px }
+  body.light .village .meadow { aspect-ratio:2.06 }
+  body.light .scene-head { margin-bottom:12px }
+  body.light .town-bottom { margin-top:14px }
+  body.light .town-links { margin-top:6px }
+  body.light .village:has(.chapters) .meadow { aspect-ratio:2.23 }
+  body.light .village:has(.chapters) .town-bottom { margin-top:5px }
+  body.light .games .titleline { margin-bottom:12px }
+  body.light .games-layout { padding-top:15px }
+  body.light .game-list button { min-height:clamp(44px,6.16vh,53px) }
+  body.light .game-desc { margin-block:11px;min-height:1.5em }
+  body.light .records .titleline { margin-bottom:17px }
+  body.light .report-grid { padding-block:21px 14px }
+  body.light .records .metrics { margin-block:20px }
+  body.light .report-note { padding-top:8px }
+  body.light .records .personal { padding:20px 24px 12px }
+  body.light .checkrow { min-height:62px }
+  body.light .records:has(.alertline), body.light .result:has(.alertline) { padding-block:10px }
+  body.light .records:has(.alertline) .report-grid { padding-block:14px 10px }
+  body.light .result:has(.alertline) .result-tip { padding-block:16px;margin-block:15px }
+  body.light .result:has(.alertline) .metrics { margin-block:16px }
+  body.light .teacher-tools { padding-block:12px }
+  body.light .teacher { padding-top:18px }
+  body.light .teacher-head { margin-bottom:14px }
+  body.light .teacher-opts { padding-block:9px }
+  body.light .practice-sheet { gap:2vh;padding-block:12px }
+  body.light .guide { width:min(100%,75vh) }
+}
+@media (min-width:900px) and (max-height:740px) {
+  body.light .headerbar { height:62px }
+  body.light .home-options { margin-top:16px }
+  body.light .welcome .actions { margin-top:22px }
+  body.light .result, body.light .records, body.light .games, body.light .village { padding-block:14px 9px }
+  body.light .village .meadow { aspect-ratio:2.17 }
+  body.light .village:has(.chapters) .meadow { aspect-ratio:2.32 }
+  body.light .game-list button { min-height:44px }
+  body.light .village-side { gap:17px }
+  body.light .game-title, body.light .gallery-head { margin-bottom:8px }
+  body.light .games-layout { padding-top:10px }
+  body.light .records .checkrow { min-height:56px }
+  body.light .records .line-title { margin-top:18px;padding-block:12px }
+  body.light .records .personal { padding-block:13px 8px }
+  body.light .teacher { padding-top:12px }
+  body.light .teacher-head { margin-bottom:11px }
+  body.light .teacher-opts { padding-block:6px }
+}
+@media (max-width:1180px) {
+  body.light { --pad:3.8vw }
+  body.light .lead { padding-right:0;gap:3% }
+  body.light .welcome .actions { gap:16px }
+  body.light .welcome .primary { gap:18px;padding:12px 21px;font-size:20px }
+  body.light .kbd-hero { min-height:226px }
+  body.light .goalblock { gap:3%;padding-inline:23px }
+  body.light .goal-tail strong { font-size:20px }
+  body.light .home-options { gap:3%;grid-template-columns:1fr 30% }
+  body.light .peek { padding-left:14px;gap:8px }
+  body.light .sketch { width:60px;height:60px }
+  body.light .mode-list button { padding-inline:7px;gap:7px }
+  body.light .result-tip { padding-inline:22px;gap:18px }
+  body.light .result-tip .actions { gap:14px }
+  body.light .result-tip .primary { padding-inline:18px;gap:12px }
+  body.light .report-grid { grid-template-columns:1.35fr 1fr;gap:3% }
+  body.light .records .metric { padding-inline:11px }
+  body.light .records .metric:first-child { padding-left:0 }
+  body.light .teacher-opts { gap:10px }
+  body.light .teacher-opts button { font-size:16px }
+  body.light .teacher-opts .setting { gap:6px;padding-inline:5px }
+  body.light .table-outer th, body.light .table-outer td { padding-inline:10px }
+  body.light .game-list button { gap:9px }
+  body.light .game-list b { font-size:17px }
+  body.light .game-list .gtag { font-size:14px }
+  body.light .games-layout { gap:3%;grid-template-columns:minmax(0,1.18fr) minmax(374px,1fr) }
+  body.light .chapters span { display:none }
+}
+@media (max-width:999px) {
+  body.light .mast nav { gap:12px }
+  body.light .mast nav button { padding-inline:5px }
+  body.light .mast .headerbar, body.light .headact { gap:14px }
+  body.light .brand { font-size:21px;gap:9px }
+  body.light .actions { gap:11px }
+  body.light .primary { padding-inline:16px;gap:12px }
+  body.light .goal-summary strong { font-size:18px }
+  body.light .goal-tail strong { font-size:18px }
+  body.light .goal-tail .link { font-size:16px }
+  body.light .mode-list button { font-size:17px;padding-inline:4px }
+  body.light .other h2 { margin-bottom:8px }
+  body.light .teacher-opts { gap:5px }
+  body.light .teacher-opts .setting, body.light .teacher-opts select { font-size:15px }
+  body.light .teacher-opts .setting .icon:first-child { display:none }
+  body.light .teacher-tools .small { font-size:14px }
+  body.light .teacher-bottom .link { flex-shrink:0 }
+  body.light .filters button { padding-inline:10px }
+}
+@media (max-width:899px) {
+  body.light { --pad:clamp(18px,4vw,34px) }
+  body.light .mast .headerbar { height:auto;min-height:0;display:grid;grid-template-columns:1fr auto;gap:1px 12px;padding-top:8px }
+  body.light .mast nav { grid-column:1/-1;grid-row:2;justify-content:space-between;width:min(100%,580px);margin:auto;gap:6px }
+  body.light .mast nav button { flex:1;height:49px;font-size:18px }
+  body.light .headact { justify-self:end }
+  body.light :where(.screen.wrap) { margin-block:0 }
+  body.light .headerbar .brand { justify-self:start;font-size:22px }
+  body.light .headact .borderless span:not([data-icon]) { display:none }
+  body.light .headact .borderless { width:44px }
+  body.light .keyboard { border-radius:16px }
+  body.light .lead { padding:0;margin:0 0 24px;grid-template-columns:1fr;gap:24px }
+  body.light .welcome { display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 16px }
+  body.light .welcome .eyebrow, body.light .welcome p { font-size:18px }
+  body.light .welcome .actions { flex-direction:column;justify-content:center;gap:9px;margin:0;grid-column:2;grid-row:1/4 }
+  body.light .welcome h1 { font-size:44px;margin:10px 0 8px }
+  body.light .welcome .primary { height:54px }
+  body.light .kbd-hero { width:min(100%,534px);justify-self:center;gap:13px }
+  body.light .goalblock { display:grid;grid-template-columns:1fr 1.1fr;gap:15px 22px;padding:18px 22px }
+  body.light .goal-tail { grid-column:1/-1;border-top:1px solid #c3d1e2;padding-top:6px }
+  body.light .goal-tail strong { font-size:20px }
+  body.light .goal-tail .link { font-size:17px }
+  body.light .home-options { display:block;margin-top:22px }
+  body.light .peek { width:100%;border:0;padding:12px 0;min-height:80px;margin-top:12px;gap:15px }
+  body.light .peektext small { margin-top:0 }
+  body.light .mode-list button { font-size:18px }
+  body.light .home { padding:24px 0 0 }
+  body.light .playhead, body.light .playlabel { gap:10px }
+  body.light .playlabel h1 { font-size:21px }
+  body.light .practice-sheet { padding:14px 0;width:100% }
+  body.light .guide { width:min(100%,580px) }
+  body.light .result-tip { grid-template-columns:1fr;padding:22px }
+  body.light .result-tip .actions { justify-content:flex-start }
+  body.light .result-tip .small { margin-top:0 }
+  body.light .metric { padding-inline:13px }
+  body.light .result-info b { font-size:18px }
+  body.light .view-prize { flex-shrink:0;padding:10px 14px }
+  body.light .report-grid, body.light .village-grid, body.light .games-layout { display:block }
+  body.light .records .personal { margin-top:24px;padding:20px 24px 14px }
+  body.light .village { padding-top:26px }
+  body.light .meadow { aspect-ratio:2.06 }
+  body.light .village-side { border:0;border-top:1px solid var(--line);padding:22px 0 0;margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:28px }
+  body.light .today-side h2 { margin:10px 0 18px;font-size:29px }
+  body.light .works { padding:0 0 0 24px;border:0;border-left:1px solid var(--line) }
+  body.light .workrow { padding-block:10px }
+  body.light .town-links { margin-top:10px }
+  body.light .game-image { max-height:none }
+  body.light .game-title, body.light .gallery-head { margin-bottom:8px }
+  body.light .game-desc { min-height:auto }
+  body.light .gallery { margin-top:28px }
+  body.light .game-list button { min-height:52px;gap:10px }
+  body.light .game-list .gtag { font-size:16px }
+  body.light .game-list b { font-size:18px }
+  body.light .game-title { scroll-margin-top:16px }
+  body.light .games-layout { padding-top:12px }
+  body.light .teacher-head h1 { font-size:33px }
+  body.light .teacher .actions { gap:12px }
+  body.light .teacher-head button { font-size:17px;padding:8px 12px;min-height:46px }
+  body.light .teacher-opts { gap:8px 10px;flex-wrap:wrap }
+  body.light .teacher-opts button { padding-inline:0 }
+  body.light .teacher-opts .setting { font-size:16px }
+  body.light .teacher-tools { align-items:flex-start;flex-direction:column;gap:8px }
+  body.light .teacher-tools .small { font-size:15px }
+  body.light .filters { width:100%;justify-content:space-between }
+  body.light .filters button { flex:1;gap:8px;min-width:0 }
+  body.light .table-outer th, body.light .table-outer td, body.light .table-outer tbody td { padding-inline:7px;font-size:16px }
+  body.light .table-outer td:last-child { width:48px }
+  body.light .table-outer .row-name { font-size:17px;gap:6px }
+  body.light .table-outer td.status-cell { font-size:16px }
+  body.light .table-outer th:first-child { width:17% }
+  body.light .teacher-bottom { font-size:15px }
+  body.light .board-heading { font-size:20px }
+  body.light .board-foot { flex-wrap:wrap;gap:18px 34px }
+  body.light .board-foot>div:first-child { width:100% }
+  body.light .board-head>div { gap:10px }
+  body.light .board-head .outline-light { padding:9px 13px }
+  body.light .board-head { gap:10px }
+  body.light .board-prompt { flex-direction:column;text-align:center;gap:12px }
+  body.light .board-foot small { font-size:20px }
+  body.light .board h1 { font-size:clamp(44px,8.2vw,72px) }
+}
+@media (max-width:650px) {
+  body.light { --pad:18px;font-size:17px }
+  body.light h1 { font-size:32px }
+  body.light h2 { font-size:23px }
+  body.light .headact, body.light .mast .headerbar { gap:4px }
+  body.light .headerbar .brand { font-size:18px;gap:7px }
+  body.light .headerbar .brand img { width:28px;height:28px }
+  body.light .headact .account { font-size:15px;gap:5px;padding:7px 10px }
+  body.light .headact .account svg:first-child { display:none }
+  body.light .mast nav button { font-size:16px;white-space:nowrap }
+  body.light .mast nav .on:after { height:3px }
+  body.light .home { padding-top:22px }
+  body.light .eyebrow, body.light .welcome .eyebrow { font-size:16px }
+  body.light .welcome { display:block }
+  body.light .welcome h1 { font-size:clamp(37px,9.5vw,48px);margin:10px 0 }
+  body.light .welcome h1.long-title { font-size:34px }
+  body.light .welcome .actions { flex-direction:row;justify-content:flex-start;gap:16px;margin-top:18px }
+  body.light .welcome .primary { font-size:18px;min-height:51px;height:auto;padding:11px 16px;gap:12px }
+  body.light .welcome .link { font-size:16px }
+  body.light .lead { gap:24px;margin-bottom:19px }
+  body.light .kbd-hero { min-height:0;gap:12px }
+  body.light .legend { font-size:14px;gap:8px }
+  body.light .legend>span { height:14px;width:14px }
+  body.light .legend b { font-size:16px }
+  body.light .keyboard { border-radius:12px;box-shadow:0 3px 0 #99adc4 }
+  body.light .letterkey small { display:none }
+  body.light .letterkey strong { font-size:5cqw;transform:none }
+  body.light .letterkey { height:9.7cqw }
+  body.light .bottomrow .letterkey { font-size:3.35cqw;height:7.8cqw }
+  body.light .keyrow+.keyrow { margin-top:1.55% }
+  body.light .goalblock { grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:8px;padding:16px 17px 18px }
+  body.light .goal-summary>span { font-size:16px }
+  body.light .goal-summary strong { font-size:17px }
+  body.light .progressbox { grid-row:2;grid-column:1/-1 }
+  body.light .progressbox .row { font-size:15px;margin:0 0 8px }
+  body.light .goal-tail { grid-row:1;grid-column:2;border:0;padding:0;gap:0;display:block;text-align:right }
+  body.light .goal-tail strong { font-size:16px;display:block;max-width:140px }
+  body.light .goal-tail strong .icon { display:none }
+  body.light .goal-tail .link { font-size:15px }
+  body.light .mode-list { grid-template-columns:1fr 1fr }
+  body.light .mode-list button { min-height:53px;font-size:17px }
+  body.light .home-options { margin-top:21px }
+  body.light .other h2 { font-size:19px;margin-bottom:12px }
+  body.light .peek { margin-top:5px }
+  body.light .peektext b { font-size:18px }
+  body.light .peektext small { font-size:16px }
+  body.light .alertline { flex-wrap:wrap;gap:8px;font-size:16px;padding:12px 14px;margin-bottom:14px }
+  body.light .alertline button { font-size:16px;min-height:44px;padding-block:7px }
+  body.light .playhead { gap:5px;margin:0;padding:0 0 9px }
+  body.light .playhead button, body.light .count { font-size:15px;min-width:0;gap:3px;flex-shrink:0 }
+  body.light .playhead button svg { width:17px }
+  body.light .playlabel { display:block;text-align:center }
+  body.light .playlabel h1 { font-size:18px }
+  body.light .playlabel span { font-size:14px }
+  body.light .practice { padding-top:10px }
+  body.light .practice-sheet { gap:14px;margin-block:14px auto;padding-block:0 }
+  body.light .practice-sheet .live { font-size:15px }
+  body.light #target, body.light .dense #target { font-size:clamp(22px,6.8vw,32px);line-height:1.56;letter-spacing:0;word-spacing:.04em }
+  body.light .dense #target { font-size:21px }
+  body.light #typein, body.light .dense #typein { font-size:23px;min-height:58px;padding:10px;text-align:left;word-spacing:.02em }
+  body.light .practice-tools { flex-wrap:wrap;gap:4px;margin:16px 0 0 }
+  body.light .practice-tools span { font-size:14px }
+  body.light .guide { gap:8px }
+  body.light .keyhelp { gap:10px;font-size:17px }
+  body.light #hintline { font-size:16px;margin-top:10px }
+  body.light .result, body.light .records, body.light .games, body.light .village, body.light .teacher { padding-block:23px }
+  body.light .result h1 { font-size:30px }
+  body.light .result-tip { padding:17px 14px;margin-block:19px;gap:14px }
+  body.light .result-tip .actions { display:grid;grid-template-columns:1fr;gap:5px }
+  body.light .result-tip .primary { font-size:18px;min-height:50px }
+  body.light .key-tip { gap:13px }
+  body.light .key-tip p { font-size:22px }
+  body.light .key-tip kbd { height:54px;min-width:54px;font-size:29px }
+  body.light .key-tip span { font-size:15px }
+  body.light .metrics { display:grid;grid-template-columns:1fr 1fr;row-gap:18px;column-gap:10px;margin:19px 0 }
+  body.light .metric, body.light .records .metric { padding-inline:0;border:0 }
+  body.light .metric dt { font-size:16px }
+  body.light .metric dd { font-size:26px }
+  body.light .result-info, body.light .titleline, body.light .teacher-head, body.light .teacher-bottom { flex-direction:column;align-items:flex-start }
+  body.light .titleline { margin-bottom:19px;gap:13px }
+  body.light .titleline h1 { font-size:32px }
+  body.light .titleline .primary { min-height:50px;font-size:18px }
+  body.light .view-prize { width:100%;justify-content:flex-start }
+  body.light .view-prize .icon { margin-left:auto }
+  body.light .report-grid { padding:20px 0 12px }
+  body.light .records .personal { padding:17px }
+  body.light .report-note { flex-wrap:wrap;gap:4px }
+  body.light .report-note button { font-size:16px }
+  body.light .records .metrics { display:flex;gap:9px;margin:18px 0 }
+  body.light .records .metric { flex:auto }
+  body.light .records .metric dd { font-size:21px }
+  body.light .mode-summary { font-size:16px;gap:12px }
+  body.light .paper-text p { font-size:18px }
+  body.light .meadow { aspect-ratio:1.62 }
+  body.light .scene-head { gap:10px;margin-bottom:12px }
+  body.light .scene-head h1 { font-size:28px }
+  body.light .scene-head .link, body.light .scene-head .soft { font-size:15px;gap:5px;flex-shrink:0;padding-inline:6px }
+  body.light .town-bottom .row { font-size:16px }
+  body.light .town-bottom .row>b { flex-shrink:0 }
+  body.light .village-side { display:block;margin-top:15px;padding-top:19px }
+  body.light .today-side h2 { font-size:26px;margin:6px 0 13px }
+  body.light .today-side .primary { min-height:49px;font-size:18px;margin-top:20px }
+  body.light .today-side kbd { flex-basis:41px;font-size:22px }
+  body.light .works { border:0;border-top:1px solid var(--line);margin:21px 0 0;padding:19px 0 0 }
+  body.light .town-links { gap:15px;flex-wrap:wrap }
+  body.light .town-links button { font-size:15px }
+  body.light .chapters { justify-content:space-between }
+  body.light .chapters button { font-size:15px }
+  body.light .seg { width:100% }
+  body.light .seg button { flex:1;padding:7px 9px;font-size:16px }
+  body.light .game-title h2 { font-size:21px }
+  body.light .game-title span { font-size:14px }
+  body.light .game-image span { font-size:14px;padding:5px 8px;right:4px;bottom:4px }
+  body.light .game-actions { gap:10px }
+  body.light .game-actions .primary { min-height:48px;font-size:17px;padding:8px 12px }
+  body.light .game-actions a.link { font-size:16px }
+  body.light .game-desc { font-size:17px }
+  body.light .game-list button { gap:5px;padding-inline:5px }
+  body.light .game-list b { font-size:16px }
+  body.light .game-list .gtag { font-size:14px;max-width:32% }
+  body.light .gallery-head { align-items:flex-start }
+  body.light .gallery-head span:nth-child(2) { max-width:68%;text-align:right }
+  body.light .blocked { margin-block:38px }
+  body.light .blocked h1 { font-size:29px }
+  body.light .blocked p { font-size:18px }
+  body.light .teacher-head { gap:12px;margin-bottom:13px }
+  body.light .teacher-head .actions { width:100%;justify-content:space-between;gap:8px }
+  body.light .teacher .actions button { font-size:16px }
+  body.light .teacher-opts { gap:3px 8px;display:grid;grid-template-columns:auto auto;justify-content:space-between }
+  body.light .teacher-opts button:first-child { grid-column:1/-1;justify-self:start;padding:0 }
+  body.light .teacher-opts button:nth-child(3) { grid-column:1 }
+  body.light .teacher-opts>label { grid-row:2;grid-column:2 }
+  body.light .filters { display:grid;grid-template-columns:1fr 1fr;gap:4px }
+  body.light .filters button { font-size:16px;padding:5px 2px }
+  body.light .table-outer table, body.light .table-outer tbody { display:block }
+  body.light .table-outer thead { position:absolute;clip-path:inset(50%);height:1px;overflow:hidden }
+  body.light .table-outer tr { display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto auto auto;align-items:center;padding:8px 12px 13px;gap:4px 8px }
+  body.light .table-outer th:first-child { width:auto;grid-column:1/3;grid-row:1 }
+  body.light .table-outer td:last-child { grid-area:1/3/2/4;justify-self:end }
+  body.light .table-outer tr td:nth-child(n), body.light .table-outer th { width:auto;height:auto;min-height:0;padding:0 }
+  body.light .table-outer td[data-label]::before { content:attr(data-label);display:block;color:var(--quiet);font-size:14px;font-weight:510 }
+  body.light .table-outer td.status-cell { grid-column:1/4;margin-top:6px }
+  body.light .table-outer td.status-cell:before { display:none }
+  body.light .teacher-bottom { gap:3px }
+  body.light .board, body.light .veil { padding:18px }
+  body.light .board-head>div { font-size:16px;gap:6px }
+  body.light .board-head svg { width:22px }
+  body.light .board-head .outline-light { font-size:15px;padding:7px 9px;gap:6px }
+  body.light .board-head>div span { display:none }
+  body.light .board-body { gap:22px;padding:24px 0 }
+  body.light .board-body .eyebrow { font-size:21px }
+  body.light .board-body h1 { font-size:clamp(30px,11vw,54px);white-space:nowrap;word-spacing:.04em }
+  body.light .board-prompt span { font-size:28px }
+  body.light .board-prompt b { font-size:19px }
+  body.light .board-foot { gap:12px 30px;padding-top:14px }
+  body.light .board-foot small { font-size:17px }
+  body.light .board-foot strong, body.light .board-foot b { font-size:23px }
+  body.light .board-body .primary { font-size:19px;min-height:49px;margin:0 }
+  body.light .pophead { padding:12px 16px }
+  body.light .pophead h2 { font-size:22px }
+  body.light .popbody { padding:16px }
+  body.light .choices { grid-template-columns:1fr;gap:8px }
+  body.light .opt { padding:10px 14px }
+  body.light .popactions { gap:9px }
+  body.light .popactions .primary { font-size:17px }
+  body.light .lvlist button { display:grid;grid-template-columns:26px 1fr 25px;gap:4px 10px;padding:8px 12px }
+  body.light .lvlist button b { font-size:17px }
+  body.light .lvlist button .lvno { grid-row:1/3 }
+  body.light .lvlist .lvkeys { grid-column:2;grid-row:2;margin:0;font-size:15px }
+  body.light .lvlist .icon { grid-column:3;grid-row:1/3 }
+}
+@media (max-width:650px) and (max-height:510px) {
+  body.light .practice .guide #kb, body.light .practice .practice-tools span { display:none }
+  body.light .practice-sheet { gap:6px;margin-top:7px }
+  body.light .practice .live { font-size:14px }
+  body.light .playlabel span { display:none }
+  body.light .practice-tools { margin-top:7px }
+}
+@media (max-width:355px) {
+  body.light { --pad:14px }
+  body.light .headact .account { padding-inline:5px }
+  body.light .headerbar .brand { font-size:16px }
+  body.light .headerbar .brand img { width:23px;height:23px }
+  body.light .welcome .actions { gap:10px }
+  body.light .welcome .primary { font-size:17px;padding-inline:12px }
+  body.light .goalblock { padding-inline:12px;gap:7px }
+  body.light .goal-summary strong { font-size:15px }
+  body.light .game-list b { font-size:15px }
+  body.light .game-list .gtag { font-size:13px }
+}
+
+/* 엽서와 수업 조작 */
+body.light .mast nav button { min-width:44px }
+@media (max-width:975px) {
+  body.light .account .nickname { display:none }
+}
+body.light .town-links { gap:20px;flex-wrap:wrap }
+body.light .town-links button.postal { color:var(--blue);font-size:18px;background:#e5edfa;border-radius:10px;min-height:45px;padding:9px 17px }
+body.light .post-layout { display:grid;grid-template-columns:1.56fr 1fr;gap:6%;align-items:center;padding-block:24px }
+body.light .postcard { background:white;padding:25px 26px;border-radius:8px;border:1px solid #c1ceda;box-shadow:0 6px 0 #e2e6ed }
+body.light .cardhead, body.light .caption { display:flex;align-items:center;justify-content:space-between;gap:12px }
+body.light .cardhead { font-size:20px;margin-bottom:18px }
+body.light .cardhead span { font-size:17px;color:var(--quiet) }
+body.light .postcard .recent { outline:0 }
+body.light .postcard .meadow { border-radius:4px;aspect-ratio:2.16 }
+body.light .caption { padding-top:20px }
+body.light .caption small { margin-bottom:5px }
+body.light .postmark { display:flex;align-items:center;justify-content:center;color:var(--blue);border:3px double currentColor;border-radius:50%;width:56px;height:56px;flex:none }
+body.light .posttext h1 { margin:14px 0 18px }
+body.light .posttext p { color:var(--quiet);max-width:28ch;line-height:1.6 }
+body.light .posttext .primary { margin:28px 0 12px;display:flex }
+body.light .posttext .small { font-size:16px;max-width:36ch;margin-top:24px }
+@media (max-width:899px) {
+  body.light .post-layout { display:block;padding:0 }
+  body.light .posttext { margin-top:32px }
+  body.light .posttext p, body.light .posttext .small { max-width:none }
+  body.light .posttext .primary { margin-top:20px }
+  body.light .postcard { padding:15px }
+  body.light .postmark { width:45px;height:45px }
+  body.light .caption h2 { font-size:22px }
+  body.light .town-links { gap:0 14px }
+}
+@media (max-width:650px) {
+  body.light .post-layout { width:100% }
+  body.light .posttext h1 { margin:8px 0 }
+  body.light .postcard .meadow { aspect-ratio:1.8 }
+  body.light .cardhead { margin-bottom:12px;font-size:18px }
+  body.light .caption { padding-top:13px }
+  body.light .posttext { margin-top:24px }
+  body.light .town-links button.postal { font-size:16px;padding-inline:10px }
+  body.light .village-side { position:relative;padding-top:16px }
+  body.light .today-side { display:grid;grid-template-columns:1fr auto;gap:8px }
+  body.light .today-side h2 { margin:0;align-self:center }
+  body.light .today-side .eyebrow, body.light .today-side .primary, body.light .today-side .sub, body.light .today-side p { grid-column:1/-1 }
+  body.light .today-side .primary { margin-top:7px }
+  body.light .today-side .keyline { width:136px;max-width:46vw;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:4px }
+  body.light .today-side kbd { font-size:17px;flex-basis:30px }
+  body.light .today-side .keyline:has(kbd:nth-of-type(5)) { grid-column:1/-1;width:100%;max-width:none;flex-wrap:wrap;justify-content:flex-start }
+  body.light .mast nav button { height:46px }
+  body.light .village { padding-top:17px }
+}
+@media (max-width:650px) and (max-height:719px) {
+  body.light .village .meadow { aspect-ratio:1.96 }
+  body.light .village .town-bottom { margin-top:10px }
+  body.light .today-side h2 { font-size:23px }
+  body.light .scene-head .eyebrow { margin-bottom:3px }
+  body.light .welcome .actions { margin-top:15px }
+  body.light .home { padding-top:17px }
+  body.light .kbd-hero { gap:10px }
+  body.light .lead { gap:18px;margin-bottom:14px }
+}
+@media (max-width:365px) {
+  body.light .today-side kbd { flex-basis:28px;font-size:16px }
+  body.light .today-side .keyline { gap:3px }
+  body.light .scene-head .link { padding-inline:0 }
+  body.light .game-list .gtag { max-width:34% }
+}
+body.light .board-head .board-controls { display:flex;gap:14px;font-size:18px }
+body.light .board-controls select { background:#274463;color:white;font-size:inherit;border:1px solid #98b1ca;height:48px }
+body.light .board-controls select option { background:white;color:#122945 }
+body.light .board-prompt { flex-wrap:wrap;gap:10px 26px;text-align:center }
+@media (max-width:780px) {
+  body.light .board-head { flex-wrap:wrap;gap:12px }
+  body.light .board-head .board-controls { gap:9px;font-size:16px }
+}
+@media (max-width:650px) {
+  body.light .board-head .board-controls { width:100%;justify-content:space-between;gap:6px }
+  body.light .board-head .board-controls .outline-light, body.light .board-controls select { height:44px;min-height:44px;font-size:15px;padding-inline:7px }
+  body.light .board-body { gap:12px;padding-block:16px }
+  body.light .board-prompt b { max-width:100% }
+}
+@media (max-width:365px) {
+  body.light .board-head .board-controls .outline-light, body.light .board-controls select { font-size:14px;padding-inline:6px }
+  body.light .board-controls svg { display:none }
+  body.light .board-prompt span { font-size:23px }
+  body.light .board-prompt b { font-size:17px }
+  body.light .board-foot { gap:6px 25px }
+  body.light .board-foot small { font-size:16px }
+}
+@media (min-width:651px) {
+  body.light .today-side .keyline:has(kbd:nth-of-type(6)) { flex-wrap:nowrap;gap:5px }
+  body.light .today-side .keyline:has(kbd:nth-of-type(6)) kbd { flex-basis:42px;font-size:clamp(18px,1.65vw,22px) }
+}
+@media (min-width:900px) {
+  body.light .goal-tail .several { font-size:18px;line-height:1.36;max-width:none }
+  body.light .goalblock:has(.several) .goal-summary strong { font-size:18px }
+}
+@media (min-width:900px) and (max-height:740px) {
+  body.light .home .goalblock:has(.several) { padding-block:12px }
+}
+
+/* 기존 학급·리포트 기능과 연결되는 화면 */
+body.light .mast { position:relative;z-index:9 }
+body.light .mast .brand { color:var(--ink);white-space:nowrap;line-height:1.24 }
+body.light .mast .headact { gap:12px }
+body.light .headact .teacher-link { display:inline-flex;align-items:center;font-size:17px;font-weight:650;gap:6px }
+body.light .account { max-width:clamp(177px,20vw,300px);text-align:left }
+body.light .account>span { overflow:hidden;white-space:nowrap;text-overflow:ellipsis }
+body.light .account-menu summary { width:44px;padding:6px;color:var(--quiet);list-style:none }
+body.light .account-menu summary::-webkit-details-marker { display:none }
+body.light .account-menu>div { top:calc(100% + 6px);width:min(300px,86vw);padding:12px;box-shadow:0 12px 36px #14294121 }
+body.light .account-menu button { font-size:16px;justify-content:flex-start;text-align:left }
+body.light #cloud-badge { border-bottom:1px solid var(--line);padding:8px 12px 13px }
+body.light .mast [data-icon],body.light .mode-list [data-icon] { display:inline-flex }
+body.light .mode-list [data-icon] { color:var(--quiet) }
+body.light .apptteul-policies { display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:0 15px;margin:clamp(20px,4vh,50px) 0 12px;color:var(--quiet);font-size:14px }
+body.light .apptteul-policies a { font:inherit;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;text-decoration:underline;text-underline-offset:4px }
+body.light .apptteul-policies>span a { justify-content:flex-end }
+body.light .apptteul-policies a:hover { color:var(--blue) }
+body.light .review-link { display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 0 0 }
+body.light .review-link:empty { display:none }
+body.light .btn { background:white;color:var(--ink);border:1px solid #bdcadd;box-shadow:none;text-shadow:none;font-size:17px;padding:10px 17px;white-space:normal }
+body.light .btn.primary { border-color:var(--blue);background:var(--blue);color:white;min-height:48px }
+body.light .btn.primary:hover { background:#113e91 }
+body.light .modal { padding:16px;background:#14294177;backdrop-filter:none }
+body.light .modal .modal-box { padding:26px;border-radius:18px;max-height:90dvh;gap:16px;overscroll-behavior:contain;box-shadow:0 16px 80px #0c203d32 }
+body.light .modal .modal-box h3 { font-size:25px;letter-spacing:-.035em;font-weight:730 }
+body.light .modal-sub { font-size:16px;line-height:1.5 }
+body.light .name-in { font-size:18px;background:white;border:1px solid #9cacbf;padding:12px }
+body.light .name-in:focus { outline:3px solid var(--blue);outline-offset:2px }
+body.light .name-in::placeholder { color:var(--quiet);font-weight:480 }
+body.light #cloud-msg { color:var(--bad) }
+body.light #cloud-msg:empty { display:none }
+body.light .name-chips .name-chip { border:1px solid var(--line);font-size:17px }
+body.light .name-chip.cur { background:var(--wash);color:var(--blue) }
+body.light .toast { transition:bottom .2s;padding:11px 19px;border-radius:13px;background:#172c45;color:white;line-height:1.4;white-space:normal;max-width:90vw;width:max-content;font-size:16px;pointer-events:none;z-index:300 }
+body.light .books .text-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:14px }
+body.light .books .text-card { display:flex;flex-direction:column;gap:5px;align-items:flex-start;justify-content:start;text-align:left;min-height:165px;padding:18px 22px;background:white;border:1px solid var(--line);border-radius:14px }
+body.light .books .text-card .badge { color:var(--blue);font-size:15px }
+body.light .books .text-card .t { font-size:22px;color:var(--ink);font-weight:720 }
+body.light .books .text-card .a,body.light .books .text-card .n { font-size:16px;color:var(--quiet);font-weight:520 }
+body.light .books .paste-box { margin-top:24px;background:white;padding:20px;border:1px solid var(--line);border-radius:16px }
+body.light .paste-box .row { display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:17px;color:var(--quiet);margin-bottom:15px }
+body.light .paste-box textarea { display:block;background:#f7f9fd;color:var(--ink);line-height:1.5;letter-spacing:0;font-size:18px;padding:14px;width:100%;min-height:124px;border:1px solid #a7b8c9;border-radius:8px;resize:vertical }
+body.light #paste-warn { color:var(--bad);font-size:16px;margin-top:10px }
+body.light #kb { display:flex;justify-content:center }
+body.light #target { max-height:4.5em;overflow:auto;white-space:pre-wrap;word-break:keep-all }
+body.light #target .nowchar,body.light #target .badchar { box-decoration-break:clone;-webkit-box-decoration-break:clone }
+body.light #typein[aria-invalid=true]+#hintline { color:var(--bad) }
+body.light #live-stats { white-space:nowrap;font-variant-numeric:tabular-nums }
+body.light #upnext { overflow:hidden;white-space:nowrap;text-overflow:ellipsis }
+body.light .practice-tools button { flex-shrink:0 }
+body.light .playhead,.practice-tools { flex:none }
+body.light .result-inner { width:100% }
+body.light #result-notice:not(:empty) { margin-top:18px }
+body.light .result-info .actions { gap:10px 20px }
+body.light .view-prize { flex-shrink:0 }
+body.light .metrics .metric:last-child { padding-right:0 }
+body.light .result .metric dd { font-size:clamp(26px,2.3vw,35px) }
+body.light .lvlist small { font-size:15px }
+body.light .letterkey { letter-spacing:0 }
+body.light .level-pop { margin:auto }
+body.light .alertline .soft { color:#633207 }
+@media(max-width:1080px) {
+  body.light .mast .headerbar { gap:8px }
+  body.light .mast .headact { gap:4px }
+  body.light .mast .nickname { display:none }
+  body.light .account { padding-inline:10px }
+}
+@media(max-width:899px) {
+  body.light .mast .headact .teacher-link { justify-content:center }
+  body.light .mast .headerbar { row-gap:0 }
+  body.light .apptteul-policies { margin-top:14px }
+  body.light .metrics { flex-wrap:wrap }
+  body.light .result .metric { padding-inline:14px }
+}
+@media(max-width:650px) {
+  body.light .headact .account { max-width:110px;gap:4px;padding:8px }
+  body.light .headact .account>.icon { display:none }
+  body.light .headact .teacher-link { width:44px }
+  body.light .mast .headact { gap:1px }
+  body.light .mast .headerbar { column-gap:4px }
+  body.light .mode-list [data-icon] { width:22px }
+  body.light .exercise #target { white-space:pre-wrap }
+  body.light .live { gap:8px }
+  body.light .result .metrics { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px }
+  body.light .result .metric { padding-inline:0;border:0 }
+  body.light .result .metric dd { font-size:25px }
+  body.light .result-info .actions { gap:2px 14px }
+  body.light .apptteul-policies { gap:0 12px;margin-bottom:20px }
+  body.light .lvlist small { display:none }
+  body.light .modal .modal-box { padding:18px;gap:12px }
+  body.light .modal-btns { flex-wrap:wrap }
+  body.light .goal-tail .several { font-size:16px }
+  body.light .practice-tools button { padding-inline:0 }
+  body.light .review-link { font-size:16px;gap:6px }
+}
+@media(max-width:385px) {
+  body.light .headerbar .brand { font-size:16px;gap:6px }
+  body.light .headerbar .brand img { width:26px;height:26px }
+  body.light .headact .account { max-width:87px;font-size:14px;padding-inline:5px }
+}
+@media(max-width:650px) and (max-height:510px) {
+  body.light .practice #kb { display:none }
+}
+@media(prefers-reduced-motion:reduce) {
+  body.light * { animation:none!important;transition:none!important;scroll-behavior:auto!important }
+}
+
+/* 마을 풍경과 작품관 */
+body.light .meadow>.vg-scene { position:absolute;inset:0;border:0;border-radius:inherit }
+body.light .vg-scene .vg-cap { font-size:clamp(11px,1vw,14px) }
+body.light .vg-tip { --dim:#e7ecf7;--accent:#ffdf8e;color:#fff }
+body.light .vg-tip .d { color:#dbe9fa;font-size:14px }
+body.light .vg-tip .h { font-size:16px }
+body.light .town-settings,body.light .town-settings>div { display:flex;align-items:center;gap:4px 18px;flex-wrap:wrap }
+body.light .town-settings { border-top:1px solid var(--line);margin-top:12px;padding-top:5px;justify-content:space-between }
+body.light .town-settings button,body.light .town-settings select { font-size:16px }
+body.light .town-settings select { background:white;border:1px solid #becbd7;max-width:100% }
+body.light #vg-hday { display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px;margin-top:9px }
+body.light #vg-hday .n { font-weight:700 }
+body.light .vg-soon { color:var(--gold) }
+body.light .town-bottom .row { flex-wrap:wrap }
+body.light .today-side .keyline { flex-wrap:nowrap }
+body.light .works .workrow { justify-content:flex-start }
+body.light .works .workrow b { min-width:0 }
+body.light .posttext .link { margin-right:10px }
+body.light .posttext .primary { width:100%;margin-bottom:10px }
+body.light .vg-journey-box .qt .bd { min-width:0 }
+body.light .vg-journey-box .qt .bd b, body.light .vg-journey-box .qt .bd em { white-space:normal }
+body:not(.light) #main { min-height:0;height:100% }
+body:not(.light) #skip { display:none }
+body.light #gallery-content { min-width:0 }
+body.light .game-list button { justify-content:flex-start }
+body.light .game-list .gtag { text-align:right }
+body.light .game-list .num { flex:none }
+body.light #game-detail { scroll-margin:16px }
+body.light .game-desc span { color:var(--quiet) }
+body.light #game-store,body.light .game-details,body.light .game-guest { display:flex;align-items:center;gap:12px;flex-wrap:wrap }
+body.light #game-store { justify-content:space-between;padding-inline:6px;margin-top:6px;font-size:16px }
+body.light .game-details { padding-top:8px;border-top:1px solid var(--line);margin-top:12px;justify-content:space-between }
+body.light .game-guest { font-size:16px;color:var(--quiet);gap:5px 12px }
+body.light .game-guest .link,body.light #game-store .link { font-size:16px }
+body.light .game-setting { display:flex;align-items:baseline;gap:10px;padding-top:14px }
+body.light .game-setting>b { min-width:48px;font-size:16px;white-space:nowrap }
+body.light .game-setting>div { display:flex;flex-wrap:wrap;gap:6px }
+body.light .game-setting button { background:white;border:1px solid #bac8d9;font-size:16px;min-width:46px;padding:8px 9px }
+body.light .game-setting button[aria-pressed=true] { background:var(--blue);color:white;border-color:var(--blue) }
+body.light #diff-tip { margin:10px 0 0 58px }
+body.light #game-blocked { padding-block:clamp(24px,8vh,108px) }
+body.light #game-blocked h2 { font-size:clamp(24px,3vw,40px);margin-bottom:16px }
+body.light .shop-back { background:#14294177 }
+body.light .shop { background:white;max-width:min(95vw,670px);border:1px solid var(--line);overflow-y:auto;max-height:91dvh }
+body.light .shop .shop-item.locked { opacity:1 }
+body.light .shop-item .price { color:var(--gold) }
+@media (min-width:900px) and (max-height:825px) {
+  body.light .village { padding-top:18px;padding-bottom:10px }
+  body.light .town-settings { margin-top:6px;padding-top:2px }
+  body.light .game-list button { min-height:44px;padding-block:6px }
+  body.light .game-details { margin-top:6px;padding-top:2px }
+  body.light .games { padding-block:16px 8px }
+  body.light #game-store { margin-top:2px }
+}
+@media(max-width:899px) {
+  body.light .town-links,body.light .game-actions { gap:5px 16px }
+  body.light .town-settings>div { width:100% }
+  body.light .town-settings { padding-top:15px }
+  body.light #vg-games .workrow { min-height:50px }
+  body.light .game-guest { gap:5px 8px }
+}
+@media(max-width:650px) {
+  body.light .game-list button { gap:7px;padding-inline:5px }
+  body.light .game-list .gtag { max-width:34%;font-size:14px }
+  body.light .game-list .num { width:18px }
+  body.light .game-actions .link { font-size:16px }
+  body.light .game-setting>div { gap:5px }
+  body.light .town-links { gap:0 12px }
+  body.light .vg-scene .vg-cap { padding:1px 4px;font-size:11px }
+  body.light .town-settings select { font-size:15px }
+  body.light #vg-stat { font-size:14px }
+  body.light .shop-grid { grid-template-columns:repeat(2,1fr) }
+  body.light .village-side .today-side { min-width:0 }
+}
+
+/* 오늘의 연습과 PDF로 이어온 날짜별 기록 */
+body.light .records .goalblock { margin-bottom:24px }
+body.light .records .goal-tail strong { max-width:none }
+body.light .records .report-grid { grid-template-columns:minmax(0,1.6fr) minmax(345px,1fr);align-items:start }
+body.light .records .metric { min-width:0;padding-inline:16px }
+body.light .records .metric:first-child { padding-left:0 }
+body.light .records .metric dd { font-size:clamp(23px,2vw,32px) }
+body.light .records .untried { margin-top:14px }
+body.light .records .mode-summary { gap:10px 20px }
+body.light .records .review-link { justify-content:flex-start }
+body.light .records .personal .checkrow { font-size:17px }
+body.light .records .checkrow .sr { position:absolute }
+body.light .records .checkrow small { margin:2px 0 }
+body.light .records .checkrow b { text-align:right }
+body.light .records .rep-box,body.light .records .rep-two { margin-top:18px;min-width:0 }
+body.light .records .rep-box { padding:22px 24px;border-radius:16px;overflow:hidden }
+body.light .records .rep-two { grid-template-columns:repeat(2,minmax(0,1fr));gap:18px }
+body.light .records .rep-two .rep-box { margin:0;align-self:stretch }
+body.light .records .rep-box h3 { font-size:21px;margin-bottom:10px;font-weight:720 }
+body.light .records .rep-box h3::before { content:none }
+body.light .records .rep-box .hintnote,body.light .records .rep-box .empty { margin-top:12px;font-size:16px }
+body.light .records .table-scroll { overflow-x:auto;overscroll-behavior-inline:contain;margin-top:12px }
+body.light .records .table-scroll:focus-visible { outline-offset:-3px }
+body.light .records .rep-table { font-size:16px;white-space:nowrap }
+body.light .records .rep-table th { font-size:15px;background:#f1f5fa }
+body.light .records .rep-table td { border-bottom-color:#dfe5ed }
+body.light .records .rep-table tr:last-child td { border:0 }
+body.light .records .rep-table .pass { background:#eaf7f0 }
+body.light .records .rep-cards { margin-top:16px }
+body.light .records .rcard2 { background:#f1f5fc;border:0 }
+body.light .records .rcard2 .k,body.light .records .rcard2 .s { font-size:15px }
+body.light .records .rcard2 .v { font-size:26px;font-weight:710 }
+body.light .records .comment-box { background:#f1f6ff }
+body.light .records #ai-comment { line-height:1.7 }
+body.light .records .comment-option { padding-top:15px;border-top:1px solid #cedcee;margin-top:15px;display:flex;align-items:center;justify-content:space-between;gap:20px }
+body.light .records .comment-option .soft { flex-shrink:0;font-size:16px }
+body.light .records .miss .mj { color:var(--ink);background:var(--key);font-size:22px }
+body.light .records .miss .mf,body.light .records .miss .mc { color:var(--ink);font-size:16px }
+body.light .records .daily-bars { display:flex;align-items:end;gap:6px;overflow:auto;min-height:154px;margin-top:20px;overflow-x:auto }
+body.light .daily-bar { color:var(--quiet);text-align:center;flex:1;min-width:47px;max-width:74px;font-size:14px }
+body.light .daily-bar>div { display:flex;height:106px;background:#edf2fa;align-items:end;margin:3px auto;width:70%;border-radius:5px 5px 0 0 }
+body.light .daily-bar i { display:block;width:100%;border-radius:5px 5px 0 0;background:#6685b5 }
+body.light .daily-bar.is-today { color:var(--blue) }
+body.light .daily-bar.is-today i { background:var(--blue) }
+body.light .records details>summary { color:var(--blue);padding-inline:0;margin-top:8px;font-size:17px }
+body.light .records .vg-rep-chs { padding-top:14px }
+body.light .records .vg-rep-ch.lock { opacity:1;color:var(--quiet) }
+body.light .records .vg-rep-ch .n { font-size:16px }
+@media(max-width:1100px) {
+  body.light .records .metrics { display:grid;grid-template-columns:repeat(2,1fr);gap:18px 8px }
+  body.light .records .metric { border:0;padding:0 }
+  body.light .records .rep-cards { grid-template-columns:repeat(2,1fr) }
+}
+@media(max-width:899px) {
+  body.light .records .rep-two { display:block }
+  body.light .records .rep-two .rep-box { margin-top:18px }
+  body.light .records .comment-option { flex-direction:column;align-items:flex-start }
+  body.light .records .report-note { flex-wrap:wrap;gap:8px }
+  body.light .records .titleline { flex-wrap:wrap }
+  body.light .records .titleline .actions { gap:8px }
+}
+@media(max-width:650px) {
+  body.light .records .titleline .actions button { min-height:46px;padding:8px 11px;font-size:16px }
+  body.light .records .titleline .actions { width:100% }
+  body.light .records .rep-box { padding:16px }
+  body.light .records .rep-cards { gap:8px }
+  body.light .records .rcard2 { padding:12px }
+  body.light .records .rep-cards .v { font-size:22px }
+  body.light .records .row,body.light .records .line-title { flex-wrap:wrap;gap:4px 12px }
+  body.light .records #level-detail { padding-inline:0;text-align:left }
+  body.light .records .checkrow { gap:10px }
+  body.light .records .checkrow b { font-size:16px }
+  body.light .records .goal-tail strong { max-width:100% }
+}
+
+/* 반 연결 · 이름표 · 마을 대화상자 */
+html:has(body.light dialog[open]) { overflow:hidden }
+body.light .modal .modal-box>* { flex-shrink:0 }
+body.light .modal .vg-journey-box { width:min(736px,100%) }
+body.light .modal .vg-help-box { width:min(600px,100%) }
+body.light .modal .vg-rank-box { width:min(560px,100%) }
+body.light .modal .modal-btns { margin:0 }
+body.light .modal .modal-btns button { min-height:48px;font-size:17px;border-radius:10px;padding-inline:18px }
+body.light .modal .modal-btns .btn.primary { padding-block:10px }
+body.light .modal .modal-btns .ghost { background:white;color:var(--quiet);border:1px solid #bac7d6 }
+body.light .modal-sub:empty { display:none }
+body.light .modal .vg-journey-list { max-height:none;overflow:visible;padding:0 }
+body.light .modal .vg-bar { flex:0 0 10px }
+body.light .qt { grid-template-columns:23px 22px minmax(0,1fr) minmax(60px,100px) 75px 50px;padding:11px 12px }
+body.light .qt .bd b,body.light .rk .n { font-size:17px;font-weight:690 }
+body.light .qt .bd em,body.light .qt .ct,body.light .qt .rw,body.light .rk .lv,
+body.light .vg-help-ch .w,body.light .vg-help-ch .m,body.light .vg-help-pt .s { font-size:14px }
+body.light .qt .pg { background:#d7dfeb }
+body.light .vg-help-note,body.light .rk .p,body.light .rk-card .k,body.light .rk-card .s,
+body.light .rk-me,body.light .hintnote { font-size:15px;line-height:1.55 }
+body.light .vg-help-sec { margin:0 }
+body.light .vg-help-pt li { grid-template-columns:24px 110px 61px 1fr;font-size:16px }
+body.light .vg-help-ch { font-size:16px }
+body.light .vg-help-ch.lock,body.light .vg-rep-ch.lock { opacity:1 }
+body.light .vg-help-note.season { margin-top:0 }
+body.light .modal .rk { padding:9px 12px }
+body.light .rk-h,body.light .vg-help-sec h4 { font-size:17px;font-weight:730 }
+body.light .name-feedback { font-size:16px;color:var(--bad) }
+body.light .name-feedback:empty { display:none }
+@media(max-width:650px) {
+  body.light .modal .qt { grid-template-columns:20px minmax(0,1fr) 72px auto;gap:6px 8px;padding:10px }
+  body.light .qt .mk { grid-row:1 }
+  body.light .qt .ic { display:none }
+  body.light .qt .bd { grid-column:2/-1 }
+  body.light .qt .pg { grid-column:2 }
+  body.light .qt .ct,body.light .qt .rw { font-size:13px }
+  body.light .vg-help-pt li { grid-template-columns:22px auto 60px;gap:3px 8px }
+  body.light .vg-help-pt .s { grid-column:2/-1 }
+  body.light .vg-help-pt .s:empty { display:none }
+  body.light .vg-help-ch { grid-template-columns:20px 33px 1fr auto;padding:8px;gap:6px }
+  body.light .vg-help-ch .w { grid-column:2/4;grid-row:2 }
+  body.light .vg-help-ch .m { grid-column:4;grid-row:1 }
+  body.light .vg-help-ch.lock .t { letter-spacing:0 }
+  body.light .modal .rk { grid-template-columns:23px minmax(0,1fr) auto auto;gap:7px }
+  body.light .rk-card { padding:9px }
+  body.light .rk-card .v { font-size:22px }
+  body.light .modal .modal-btns button { padding-inline:12px;font-size:16px }
+}
+
+body.light dialog.shop-back { margin:0;border:none;width:100%;height:100%;max-width:none;max-height:none;color:inherit }
+body.light dialog.shop-back:not([open]) { display:none }
+body.light .shop .desc, body.light .shop-item .price { font-size:15px }
+body.light .shop-item .no { font-size:16px }
+body.light .shop-item .btn { padding:7px 15px;min-height:44px;font-size:16px }
+body.light .shop #shop-close { border:1px solid var(--line) }

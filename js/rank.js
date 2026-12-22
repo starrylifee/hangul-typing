@@ -14,32 +14,36 @@ var RANK = (function () {
 
   var TOP = 5;                 // 이름을 보여 주는 앞자리
   var CACHE_MS = 5 * 60000;    // 5분에 한 번만 서버를 본다
-  var cache = null, cacheAt = 0, loading = false;
+  var cache = null, cacheAt = 0, loading = null;
+  let owner = null, season = null;
+  function reset() {
+    cache = loading = owner = season = null;
+    cacheAt = 0;
+    $('vg-rank-body')?.replaceChildren();
+  }
 
   function sess() { return (window.APP && APP.rec && APP.rec.cloud) || null; }
-
-  /** 그 학생의 이번 시즌 포인트 — 아직 새 버전으로 안 들어온 학생은 누적으로 갈음 */
-  function spOf(d, key) {
-    if (d.season && d.season.key === key) return d.season.sp || 0;
-    if (d.season) return 0;             // 지난 시즌 기록만 있으면 이번 시즌은 0
-    return d.points || 0;               // 시즌 칸이 아예 없으면 곧 물려받을 값
-  }
 
   /** 반 학생을 읽어 이번 시즌 순위를 만든다 */
   function load() {
     var c = sess();
     if (!c || !window.CLOUD || !CLOUD.db) return Promise.resolve(null);
+    const key = VILLAGE.seasonOf().key;
+    if (owner !== c || season !== key) {
+      reset();
+      owner = c;
+      season = key;
+    }
     if (cache && Date.now() - cacheAt < CACHE_MS) return Promise.resolve(cache);
     if (loading) return loading;
-
-    var key = window.VILLAGE ? VILLAGE.seasonOf().key : '';
     loading = CLOUD.db().then(function (db) {
       return db.collection('classes').doc(c.code).collection('students').get();
     }).then(function (snap) {
+      if (owner !== c || season !== key || c !== sess()) return null;
       var rows = [];
       snap.forEach(function (doc) {
         var d = doc.data() || {};
-        rows.push({ nick: doc.id, sp: spOf(d, key), lv: d.level || 1 });
+        rows.push({ nick: doc.id, sp: Number(LEARNING.seasonPoints(d, key)) || 0, lv: Number(d.level) || 1 });
       });
       rows.sort(function (a, b) { return b.sp - a.sp || (a.nick < b.nick ? -1 : 1); });
 
@@ -56,11 +60,9 @@ var RANK = (function () {
         n: rows.length
       };
       cacheAt = Date.now();
-      loading = false;
       return cache;
-    }).catch(function () {
-      loading = false;
-      return null;
+    }).catch(() => null).finally(() => {
+      if (owner === c && season === key) loading = null;
     });
     return loading;
   }
@@ -118,7 +120,7 @@ var RANK = (function () {
 
     h += '<div class="rk-me">' + myLine(r) + '</div>';
     h += '<p class="hintnote">앞자리 다섯 명만 이름이 나와요. '
-      + '순위는 시즌이 바뀌면 모두 다시 0에서 시작합니다.</p>';
+      + '시즌이 바뀌면 모두 0P에서 다시 시작해요.</p>';
 
     box.innerHTML = h;
   }
@@ -126,14 +128,15 @@ var RANK = (function () {
   function open() {
     if (!sess()) return;
     var m = $('vg-rank');
-    if (m) m.hidden = false;
+    if (m && !m.open) m.showModal();
     var box = $('vg-rank-body');
     if (box) box.innerHTML = '<p class="empty">불러오는 중…</p>';
-    load().then(render);
+    const student = sess();
+    load().then(value => { if (m.open && student === sess()) render(value); });
   }
   function close() {
     var m = $('vg-rank');
-    if (m) m.hidden = true;
+    if (m) m.close();
   }
 
   function init() {
@@ -145,5 +148,5 @@ var RANK = (function () {
 
   document.addEventListener('DOMContentLoaded', init);
 
-  return { open: open, load: load };
+  return { open, load, reset };
 })();

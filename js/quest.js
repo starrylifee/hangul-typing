@@ -247,6 +247,7 @@ var QUEST = (function () {
     var c = sess();
     fresh.forEach(function (t, i) {
       setTimeout(function () {
+        if (sess() !== c) return;
         APP.toast('🧭 여정 완료 — ' + t.icon + ' ' + t.name + '!  +' + REWARD + 'P');
       }, 900 + i * 1600);
     });
@@ -257,6 +258,7 @@ var QUEST = (function () {
       q.allDone = true;
       grant(ALL_BONUS);
       setTimeout(function () {
+        if (sess() !== c) return;
         APP.toast('🏅 이번 시즌 여정을 모두 마쳤어요! 정말 대단해요  +' + ALL_BONUS + 'P');
       }, 900 + fresh.length * 1600);
     }
@@ -273,7 +275,7 @@ var QUEST = (function () {
     if (window.VILLAGE) VILLAGE.onPoints(before, before + p, { by: '시즌 여정' });
     APP.save();
     if (window.CLOUD && CLOUD.renderBadge) CLOUD.renderBadge();
-    if (window.CLOUD && CLOUD.sync) setTimeout(CLOUD.sync, 3000);
+    if (window.CLOUD) setTimeout(() => { if (sess() === c) CLOUD.sync(); }, 3000);
   }
 
   /* ---------- 화면 ---------- */
@@ -293,11 +295,11 @@ var QUEST = (function () {
     APP.save();
     render();
     var m = $('vg-journey');
-    if (m) m.hidden = false;
+    if (m && !m.open) m.showModal();
   }
   function close() {
     var m = $('vg-journey');
-    if (m) m.hidden = true;
+    if (m) m.close();
   }
 
   function esc(s) {

@@ -2,7 +2,7 @@
    cloud.js — "우리 반으로 시작": 학급코드 + 별명 + 핀 로그인,
    연습·게임 기록과 타자 포인트를 Firestore 에 누적한다.
    Firebase SDK 는 반 기능을 쓸 때만 내려받는다.
-   실명은 어디에도 저장하지 않는다 (별명 + 핀 + 출석번호만).
+   학생은 별명과 출석번호로 학급에 참여한다.
    ========================================================= */
 var CLOUD = (function () {
   'use strict';
@@ -20,31 +20,47 @@ var CLOUD = (function () {
   };
 
   /* ---------- Firebase 지연 로딩 ---------- */
-  var db = null, loading = null;
+  var db = null, loading = null, studentAuth = null;
+  let joinId = 0;
+  const loaded = new Set();
   var SDK = [
     'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
     'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js',
     'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js'
   ];
   function loadScript(src) {
+    if (loaded.has(src)) return Promise.resolve();
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
       s.src = src;
-      s.onload = res;
+      s.onload = function () { loaded.add(src); res(); };
       s.onerror = function () { rej(new Error('인터넷 연결을 확인해 주세요')); };
       document.head.appendChild(s);
     });
   }
   function needFirebase() {
-    if (db) return Promise.resolve(db);
+    // 이전 앱에서 쓰던 기본 계정이 다른 탭의 교사 로그인 등으로 바뀐 경우
+    // 다음 요청에서 학생 전용 앱을 다시 선택한다. 교사 계정은 건드리지 않는다.
+    if (db && studentAuth === firebase.auth() && !studentAuth.currentUser?.isAnonymous) {
+      loading = db = studentAuth = null;
+    }
     if (loading) return loading;
     loading = SDK.reduce(function (p, src) {
       return p.then(function () { return loadScript(src); });
-    }, Promise.resolve()).then(function () {
-      firebase.initializeApp(FB_CONFIG);
-      db = firebase.firestore();
-      // 기록을 고치려면 익명 로그인이 되어 있어야 한다 (문서 주인 확인용)
-      return signInAnon().then(function () { return db; });
+    }, Promise.resolve()).then(async function () {
+      if (!firebase.apps?.length) firebase.initializeApp(FB_CONFIG);
+      // 이전 버전에서 이미 로그인한 익명 학생은 같은 uid를 유지한다.
+      // 그 밖에는 교사의 Google 로그인과 분리된 학생 앱을 사용한다.
+      const previous = await restoredUser(firebase.auth());
+      const app = previous?.isAnonymous ? firebase :
+        firebase.apps.find(item => item.name === 'typing-student') || firebase.initializeApp(FB_CONFIG, 'typing-student');
+      studentAuth = app.auth();
+      db = app.firestore();
+      await signInAnon();
+      return db;
+    }).catch(function (err) {
+      loading = db = studentAuth = null;
+      throw err;
     });
     return loading;
   }
@@ -94,68 +110,108 @@ var CLOUD = (function () {
     return stuRef(c).collection('auth').doc('pin');
   }
 
-  /* ---------- 익명 로그인 ----------
-     기록을 고칠 수 있는 사람을 "핀이 맞은 그 기기" 로 좁히기 위한 것이다.
-     콘솔에서 익명 로그인을 아직 켜지 않았다면 조용히 실패하고,
-     그때는 예전 방식(핀 해시 맞춰 보기)으로 되돌아간다. */
-  var anonUid = null, anonWait = null;
-
-  /* Firebase 는 저장해 둔 로그인 상태를 비동기로 되살린다.
-     초기화 직후 currentUser 를 그냥 읽으면 아직 null 이라, 그때마다
-     새 익명 계정을 만들어 버린다. 그러면 학생이 새로고침할 때마다
-     문서 주인 자격을 잃는다. 반드시 onAuthStateChanged 로 기다린다. */
-  function signInAnon() {
-    if (anonUid) return Promise.resolve(anonUid);
-    if (anonWait) return anonWait;
-    if (!window.firebase || !firebase.auth) return Promise.resolve(null);
-
-    anonWait = new Promise(function (resolve) {
-      var done = false;
-      var unsub = firebase.auth().onAuthStateChanged(function (u) {
-        if (done) return;
-        done = true;
-        unsub();
-        if (u) { anonUid = u.uid; resolve(anonUid); return; }
-        firebase.auth().signInAnonymously()
-          .then(function (r) { anonUid = r.user.uid; resolve(anonUid); })
-          .catch(function (e) {
-            console.warn('익명 로그인을 쓸 수 없습니다 (예전 방식으로 진행):', e && e.code);
-            resolve(null);
-          });
-      });
-    }).then(function (uid) {
-      anonWait = null;
-      // 이후 로그인 상태가 바뀌면 캐시도 따라 바꾼다 (묵은 uid 로 주인을 잘못 적지 않게)
-      firebase.auth().onAuthStateChanged(function (u) { anonUid = u ? u.uid : null; });
-      return uid;
+  /* 복원이 끝나기 전 익명 계정을 새로 만들면 새로고침만 해도 기존 uid를 잃는다. */
+  function restoredUser(auth) {
+    return new Promise((resolve, reject) => {
+      const stop = auth.onAuthStateChanged(user => { stop(); resolve(user); }, reject);
     });
-    return anonWait;
   }
 
-  /** 지금 이 기기의 익명 uid — 늘 실제 로그인 상태에서 읽는다 */
+  async function signInAnon() {
+    const auth = studentAuth;
+    let user = auth.currentUser || await restoredUser(auth);
+    if (!user) user = (await auth.signInAnonymously()).user;
+    if (!user?.isAnonymous) throw new Error('학생 계정으로 다시 연결해 주세요.');
+    return user.uid;
+  }
+
   function myUid() {
-    var u = window.firebase && firebase.auth && firebase.auth().currentUser;
-    return u ? u.uid : anonUid;
+    const user = studentAuth?.currentUser;
+    return user?.isAnonymous ? user.uid : null;
   }
 
   /* ---------- 게임 열림 규칙 — 교사가 대시보드에서 정한다 ----------
      반 문서의 game: { on, days:[0(일)~6(토)], from:'HH:MM', to:'HH:MM' }.
      반에 로그인하지 않은 학생에게는 적용되지 않는다. */
   var DAY_NAME = ['일', '월', '화', '수', '목', '금', '토'];
-  var ruleAt = 0;          // 규칙을 마지막으로 받아 온 시각
+  var connection = null, rulesPromise = null, ruleAt = 0, ruleSequence = 0;
+  var writeSequence = 0, syncTm = null;
+
+  function reset() {
+    ++writeSequence;
+    ++ruleSequence;
+    clearTimeout(syncTm);
+    ruleAt = 0;
+    rulesPromise = null;
+    connection = null;
+    blocked = false;
+    warnedOwner = false;
+  }
+
+  function state() {
+    const c = sess(), date = APP.todayKey();
+    if (!connection || connection.student !== c || connection.date !== date) {
+      reset();
+      connection = { student: c, date, config: c ? 'loading' : 'guest', goal: null,
+        day: null, checked: null, sync: c ? 'waiting' : 'idle' };
+    }
+    return connection;
+  }
+
+  function active(snapshot) {
+    return snapshot === connection && snapshot.student === sess() && snapshot.date === APP.todayKey();
+  }
+
+  function within(promise, ms) {
+    let timer;
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  }
+
+  async function readRules(ctx, seq) {
+    try {
+      const doc = await within(needFirebase().then(() =>
+        db.collection('classes').doc(ctx.student.code).get({ source: 'server' })), 9000);
+      if (!active(ctx) || ruleSequence !== seq) return false;
+      if (!doc.exists || doc.metadata?.fromCache) throw new Error('학급 설정 확인 필요');
+      const data = doc.data(), g = data.goal;
+      // 학급 공개 문서에서 판정 조건과 게임 시간만 사용한다.
+      ctx.goal = g ? { min: Number(g.min) || 0, acc: Number(g.acc) || 0, cpm: Number(g.cpm) || 0 } : null;
+      ctx.game = data.game || null;
+      ctx.config = 'ready';
+      ruleAt = Date.now();
+      return true;
+    } catch (err) {
+      if (active(ctx) && ruleSequence === seq) {
+        ctx.config = 'error';
+        ctx.goal = null;
+        ruleAt = 0;
+      }
+      return false;
+    } finally {
+      if (active(ctx) && ruleSequence === seq) {
+        rulesPromise = null;
+        STUDENT.updateState();
+        if (document.body.dataset.screen === 'village') VILLAGE.renderGames();
+      }
+    }
+  }
 
   function fetchGameRule() {
-    var c = sess();
-    if (!c) return;
-    needFirebase().then(function () {
-      return db.collection('classes').doc(c.code).get();
-    }).then(function (doc) {
-      var cc = sess();
-      if (!doc.exists || !cc || cc.code !== c.code) return;
-      cc.gameRule = doc.data().game || null;
-      ruleAt = Date.now();
-      APP.save();
-    }).catch(function () { });
+    const ctx = state();
+    if (!ctx.student) return Promise.resolve(true);
+    if (rulesPromise) return rulesPromise;
+    ctx.config = 'loading';
+    rulesPromise = readRules(ctx, ++ruleSequence);
+    STUDENT.updateState();
+    return rulesPromise;
+  }
+
+  function refreshIfNeeded() {
+    if (!sess()) return;
+    const changed = !connection || !active(connection);
+    if (changed) refresh();
+    if (Date.now() - ruleAt > 60000) fetchGameRule();
   }
 
   /** 지금 한국시간 */
@@ -167,9 +223,12 @@ var CLOUD = (function () {
   function gameGate() {
     var c = sess();
     if (!c) return { open: true };
-    // 규칙이 오래됐으면 새로 받아 둔다 (이번 판정은 갖고 있던 규칙으로)
-    if (Date.now() - ruleAt > 60000) fetchGameRule();
-    var g = c.gameRule;
+    const ctx = state();
+    if (ctx.config !== 'ready' || Date.now() - ruleAt > 60000) {
+      if (ctx.config === 'error') return { open: false, retry: true, msg: '게임 시간을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.' };
+      return { open: false, checking: true, msg: '우리 반 게임 시간을 확인하고 있어요.' };
+    }
+    var g = ctx.game;
     if (!g) return { open: true };
     if (g.on === false) return { open: false, msg: '지금은 선생님이 게임을 닫아 두었어요.' };
 
@@ -214,7 +273,7 @@ var CLOUD = (function () {
     return pinRef(c).update({ pinHash: hash, ownerUid: uid || null })
       .then(function () { return true; })
       .catch(function (e) {
-        if (e && e.code === 'permission-denied') throw new Error('핀 번호가 틀렸습니다.');
+        if (e && e.code === 'permission-denied') throw new Error('핀 번호가 틀렸어요.');
         /* 핀 문서가 없다 — 새로 만들어졌거나, 누가 몸통만 빈 껍데기로 선점해 둔 경우.
            이때는 지금 로그인한 사람이 핀을 정하며 주인이 된다 (처음 정한 핀이 임자). */
         if (e && e.code === 'not-found') {
@@ -225,24 +284,32 @@ var CLOUD = (function () {
   }
 
   function join(code, nick, pin, no) {
+    const version = APP.version(), id = ++joinId;
+    function validate() {
+      if (id !== joinId || version !== APP.version()) throw new Error('연결을 취소했어요.');
+      if (uid && uid !== myUid()) throw new Error('학생 계정으로 다시 연결해 주세요.');
+    }
     var className = '';
     var c = { code: code, nick: nick };
     var uid = null;
     return needFirebase().then(function () {
       return signInAnon();
     }).then(function (u) {
-      uid = u || myUid();          // 복원이 늦어도 실제 값을 쓴다
+      uid = u;
+      validate();
       return db.collection('classes').doc(code).get();
     }).then(function (doc) {
-      if (!doc.exists) throw new Error('학급코드를 찾을 수 없습니다. 다시 확인해 주세요.');
+      if (!doc.exists) throw new Error('학급코드를 찾을 수 없어요. 다시 확인해 주세요.');
       className = doc.data().name || '';
       return Promise.all([stuRef(c).get(), pinHash(code, nick, pin)]);
     }).then(function (r) {
+      validate();
       var doc = r[0], hash = r[1];
 
       /* ---------- 처음 오는 학생 ---------- */
       if (!doc.exists) {
         var mk = function () {
+          validate();
           var fresh = {
             no: no || null, points: 0, level: 1, days: {},
             createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -273,7 +340,7 @@ var CLOUD = (function () {
          핀 해시가 아직 본문에 들어 있다. 이번 로그인에서 하위 문서로 옮기고
          본문에서는 지운다. 학생·교사가 따로 할 일은 없다. */
       if (typeof d.pinHash === 'string') {
-        if (d.pinHash !== '' && d.pinHash !== hash) throw new Error('핀 번호가 틀렸습니다.');
+        if (d.pinHash !== '' && d.pinHash !== hash) throw new Error('핀 번호가 틀렸어요.');
         return pinRef(c).set({ pinHash: hash, ownerUid: myUid() || null })
           .then(function () {
             return doc.ref.update({
@@ -294,7 +361,8 @@ var CLOUD = (function () {
       /* 별명이 곧 신원이다 — 로그인하면 그 별명의 기록 서랍으로 옮겨 앉는다.
          첫 화면에서 이름을 안 묻게 되면서, 다른 학생 서랍 위에 그대로
          로그인해 기록이 섞이는 일을 여기서 막는다. */
-      if (APP.rec.name !== nick) APP.switchStudent(nick);
+      validate();
+      APP.switchStudent(nick, code);
       // 이 기기에 남아 있던 같은 학생 기록 (로그인 중이었거나, 연결을 끊기 직전 것)
       var prev = APP.rec.cloud || APP.rec.cloudLast;
       var mine = prev && prev.code === code && prev.nick === nick ? prev : null;
@@ -302,7 +370,7 @@ var CLOUD = (function () {
         /* 번호는 서버 것을 우선한다 — 재로그인 때 번호를 잘못 적어도
            그라운드 전송이 엉뚱한 번호로 가지 않게 */
         code: code, nick: nick, no: d.no || no || null, className: className,
-        points: d.points || 0, level: d.level || 1, pt: null,
+        points: d.points || 0, level: d.level || 1, pt: mine?.pt || null,
         // 마을(시즌)은 서버에도 두어서 다른 크롬북에서 로그인해도 이어진다
         season: d.season || null, past: d.past || null
       };
@@ -320,28 +388,37 @@ var CLOUD = (function () {
         if (ms && (!ss || (ms.key === ss.key && (ms.sp || 0) >= (ss.sp || 0)))) c2.season = ms;
         if (mine.past) c2.past = Object.assign({}, mine.past, d.past || {});
         setTimeout(function () {
+          if (sess() !== c2) return;
           APP.toast('💾 이 컴퓨터에 있던 더 앞선 기록(' + c2.points + 'P)을 이어서 반에 올려요');
         }, 1500);
       }
       delete APP.rec.cloudLast;
-      blocked = false;
+      APP.profileChanged();
       if (!APP.rec.name) APP.rec.name = nick;
       APP.save();
+      const ctx = state();
+      ctx.day = d.days?.[ctx.date] || null;
+      ctx.checked = Date.now();
       renderBadge();
-      scheduleSync();          // 이 컴퓨터에 쌓인 오늘 기록을 바로 올린다
+      APP.show('home');
+      if (hasActivity(REPORT.summarize(ctx.date))) sync();
+      else ctx.sync = hasActivity(ctx.day) ? 'saved' : 'idle';
       fetchGameRule();         // 게임 열림 규칙도 받아 둔다
       return APP.rec.cloud;
     });
   }
 
   function leave() {
-    if (!confirm('우리 반 연결을 끊을까요?\n서버에 쌓인 기록은 남고, 다시 로그인하면 이어집니다.')) return;
+    const pending = ['error', 'busy', 'waiting', 'conflict', 'owner'].includes(state().sync);
+    if (!confirm('학급 연결을 끊을까요?\n선생님에게 도착한 기록과 이 기기의 연습 기록은 남아요.' +
+        (pending ? '\n반에 도착하지 않은 기록이 있을 수 있어요.' : ''))) return;
     // 서버에 못 올린 포인트가 있을 수 있다 — 다시 로그인할 때 join() 이 대조한다
     APP.rec.cloudLast = APP.rec.cloud;
     delete APP.rec.cloud;
+    APP.profileChanged();
     APP.save();
-    renderBadge();
-    APP.toast('반 연결을 끊었습니다');
+    APP.show('home');
+    APP.toast('반 연결을 끊었어요.');
   }
 
   /* =========================================================
@@ -386,6 +463,7 @@ var CLOUD = (function () {
     if (c.level > beforeLv) {
       var lvNow = c.level;
       setTimeout(function () {
+        if (sess() !== c) return;
         var perk = PERK_LIST.filter(function (x) { return x.lv === lvNow; })[0];
         APP.toast('🎉 레벨 ' + lvNow + '이 됐어요!' + (perk ? ' 새 특전 — ' + perk.label : ''));
       }, 2000);
@@ -394,108 +472,178 @@ var CLOUD = (function () {
     renderBadge();
     clearTimeout(syncTm);
     sync();
+    return p;
   }
 
   /* =========================================================
-     서버로 올리기 — 오늘 요약 + 포인트. 몰아서 4초에 한 번.
+     활동을 마치면 오늘 요약과 포인트를 전송한다. 복구 시에만 4초 대기.
      ========================================================= */
-  var syncTm = null;
   var warnedOwner = false;      // 주인이 아니라는 알림 창은 한 번만
   var blocked = false;          // 서버가 이 기기의 기록을 받지 않는 중 — 다시 로그인해야 풀린다
   function scheduleSync() {
     clearTimeout(syncTm);
     syncTm = setTimeout(sync, 4000);
   }
-  function sync() {
-    var c = sess();
-    if (!c) return;
-    var today = APP.todayKey();
-    var s = REPORT.summarize(today);
-    needFirebase().then(function () {
-      var payload = {
-        no: c.no || null,
-        points: c.points || 0,
-        level: c.level || 1,
-        days: {}
-      };
-      // 마을(시즌) — 교사 대시보드에서도 보고, 다른 기기에서 이어 하려면 필요하다
-      if (c.season) payload.season = c.season;
-      if (c.past) payload.past = c.past;
-      // 교사 대시보드에서 학생 리포트 수준으로 볼 수 있게 상세도 함께 올린다
-      var byLevel = {};
-      for (var lv in s.byLevel) {
-        byLevel[lv] = { n: s.byLevel[lv].n | 0, cpm: s.byLevel[lv].cpm | 0, acc: s.byLevel[lv].acc | 0 };
-      }
-      var missTop = REPORT.missTop(s.miss, 5).map(function (t) {
-        return { jamo: t.jamo, finger: t.finger, count: t.count | 0 };
-      });
-      payload.days[today] = {
-        sec: s.sec | 0, keys: s.keys | 0, err: s.err | 0,
-        acc: s.acc | 0, cpm: s.cpm | 0,
-        modes: s.modes, byLevel: byLevel, miss: missTop
-      };
-      var ref = stuRef(c), user = firebase.auth().currentUser;
-      if (!user || !(s.sec || s.keys || Object.keys(s.modes).length)) return ref.set(payload, { merge: true });
-      var job = ref.collection('rewardQueue').doc(today);
-      var batch = db.batch();
-      batch.set(ref, payload, { merge: true });
-      batch.set(job, { uid: user.uid, queuedAt: firebase.firestore.FieldValue.serverTimestamp() });
-      return batch.commit().then(function () {
-        return user.getIdToken().then(function (token) {
-          return fetch('/api/grownd', { method: 'POST', keepalive: true,
-            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-            body: JSON.stringify({ action: 'automatic', code: c.code, nick: c.nick, date: today }) });
-        }).catch(function () { /* 서버에 남은 요청은 일일 복구 작업이 이어받는다. */ });
-      }, function (e) {
-        // 옛 계정에 아직 핀 소유권 문서가 없어도 기존 학습 기록은 저장한다.
-        if (e.code === 'permission-denied') return ref.set(payload, { merge: true });
-        throw e;
-      });
-    }).then(function () {
-      if (blocked) { blocked = false; renderBadge(); }
-    }).catch(function (e) {
-      console.warn('반 기록 올리기 실패(다음에 다시 시도):', e && e.message);
-      /* 이 기기가 더 이상 이 학생 문서의 주인이 아니다.
-         (다른 기기에서 로그인했거나 브라우저 데이터가 지워졌다)
-         조용히 실패하면 아이는 기록이 쌓이는 줄 알고 계속 연습한다.
-         한 번 뜨고 마는 알림은 아이가 놓친다 (15번이 9일 동안 몰랐다) —
-         위쪽 버튼을 경고로 바꿔 다시 로그인할 때까지 계속 보이게 한다. */
-      if (e && e.code === 'permission-denied') {
-        blocked = true;
-        renderBadge();
-        if (!warnedOwner) {
-          warnedOwner = true;
-          APP.toast('🔑 기록이 반에 올라가지 않고 있어요. 위쪽 빨간 버튼을 눌러 다시 로그인해 주세요.');
-        }
-      }
-    });
+  function summaryOf(s) {
+    const byLevel = {};
+    for (const lv in s.byLevel) {
+      const row = s.byLevel[lv];
+      byLevel[lv] = { n: row.n | 0, cpm: row.cpm | 0, acc: row.acc | 0 };
+    }
+    const miss = REPORT.missTop(s.miss, 5).map(t => ({ jamo: t.jamo, finger: t.finger, count: t.count | 0 }));
+    return { sec: s.sec | 0, keys: s.keys | 0, err: s.err | 0, acc: s.acc | 0,
+      cpm: s.cpm | 0, modes: s.modes, byLevel, miss };
   }
 
-  /* =========================================================
-     서버와 대조 — 옛 기록 서랍이 깨어나도 스스로 낫는다.
-     이름을 바꿔 적으면 이 컴퓨터의 옛 프로필이 되살아나는데, 그 안의
-     포인트·마을은 과거 시점 것이다. 서버 규칙이 되감기를 거부하므로
-     서버가 늘 가장 앞선 값 — 서버가 더 앞서 있으면 포인트·레벨·마을을
-     서버 것으로 바꿔 끼운다. 날짜별 연습 기록은 이 컴퓨터에만 있으므로
-     건드리지 않는다. (2026-08-28 되감기 사고 후)
-     ========================================================= */
-  function refresh() {
-    var c = sess();
-    if (!c) return;
-    needFirebase().then(function () {
-      return stuRef(c).get();
-    }).then(function (doc) {
-      if (!doc.exists) return;
-      var d = doc.data();
-      if ((d.points || 0) <= (c.points || 0)) return;
-      c.points = d.points || 0;
+  function hasActivity(day) {
+    return typingGoalMet.details(day, null).active;
+  }
+
+  function sameSummary(a, b) {
+    if (!a || !b) return false;
+    const fields = ['sec', 'keys', 'err', 'acc', 'cpm'];
+    const modes = new Set([...Object.keys(a.modes || {}), ...Object.keys(b.modes || {})]);
+    return fields.every(k => (a[k] || 0) === (b[k] || 0)) &&
+      [...modes].every(k => (a.modes?.[k] || 0) === (b.modes?.[k] || 0));
+  }
+
+  // 다른 기기에서 오늘 먼저 올린 활동을 잃지 않도록, 이 기기의 앞부분과 일치할 때만 이어 쓴다.
+  function includesPrevious(local, remote) {
+    if (!hasActivity(remote) || sameSummary(local, remote)) return true;
+    const counts = remote.modes || {};
+    const games = counts.game || 0;
+    const practices = Object.keys(counts).filter(k => k !== 'game').reduce((n, k) => n + counts[k], 0);
+    if (practices + games <= 0 || local.practice.length < practices || local.games.length < games) return false;
+    const prefix = { keys: 0, sec: 0, err: 0, cpm: 0, modes: {} };
+    for (const a of local.practice.slice(0, practices).concat(local.games.slice(0, games))) {
+      prefix.sec += a.sec || 0;
+      prefix.keys += a.keys || 0;
+      prefix.err += a.err || 0;
+      prefix.cpm = Math.max(prefix.cpm, a.cpm || 0);
+      const key = a.mode || 'game';
+      prefix.modes[key] = (prefix.modes[key] || 0) + 1;
+    }
+    prefix.acc = Math.round(100 * prefix.keys / Math.max(1, prefix.keys + prefix.err));
+    return sameSummary(prefix, remote);
+  }
+
+  function fail(ctx, seq, e) {
+    if (!active(ctx) || seq !== writeSequence) return;
+    blocked = e?.code === 'permission-denied';
+    ctx.sync = blocked ? 'owner' : 'error';
+    renderBadge();
+    if (blocked && !warnedOwner) {
+      warnedOwner = true;
+      APP.toast('반에 보내려면 핀 번호로 다시 연결해 주세요.');
+    }
+  }
+
+  function readProgress(ctx, d) {
+    const c = ctx.student;
+    ctx.day = d.days?.[ctx.date] || null;
+    ctx.checked = Date.now();
+    const newer = (d.points || 0) > (c.points || 0);
+    const seasonAhead = d.season && (d.season.key === VILLAGE.seasonOf().key) &&
+      (!c.season || c.season.key !== d.season.key || d.season.sp > c.season.sp);
+    if (newer) {
+      c.points = d.points;
       c.level = d.level || 1;
-      if (d.season) c.season = d.season;
-      if (d.past) c.past = d.past;
-      APP.save();
+    }
+    if (seasonAhead) c.season = d.season;
+    if (d.past) c.past = Object.assign({}, c.past, d.past);
+    if (newer || seasonAhead || d.past) APP.save();
+  }
+
+  // 확인한 학생·날짜·요약만 전송한다. 재시도에서 연습이나 적립을 재실행하지 않는다.
+  async function sync() {
+    const ctx = state(), c = ctx.student;
+    if (!c) return;
+    clearTimeout(syncTm);
+    const now = ctx.date, seq = ++writeSequence;
+    const current = () => active(ctx) && seq === writeSequence;
+    const sum = REPORT.summarize(now);
+    if (!hasActivity(sum)) return refresh();
+    const day = summaryOf(sum);
+    const payload = { no: c.no || null, points: c.points || 0, level: c.level || 1, days: { [now]: day } };
+    if (c.season) payload.season = JSON.parse(JSON.stringify(c.season));
+    if (c.past) payload.past = JSON.parse(JSON.stringify(c.past));
+    ctx.sync = 'busy';
+    STUDENT.updateState();
+    try {
+      await within(needFirebase(), 12000);
+      if (!current()) return;
+      const ref = stuRef(c), user = studentAuth.currentUser;
+      if (!user?.isAnonymous) throw Object.assign(new Error('학생 계정 확인 필요'), { code: 'permission-denied' });
+      const saveDay = queue => db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!current()) return null;
+        if (user.uid !== myUid()) throw Object.assign(new Error('학생 계정 변경'), { code: 'permission-denied' });
+        if (!snap.exists) throw Object.assign(new Error('학생 확인 필요'), { code: 'permission-denied' });
+        const remote = snap.data(), previous = remote.days?.[now];
+        if (!includesPrevious(sum, previous) || (remote.points || 0) > payload.points ||
+            (remote.season && payload.season && remote.season.key === payload.season.key &&
+              remote.season.sp > payload.season.sp)) return { conflict: remote };
+        const unchanged = sameSummary(previous, day) && (remote.points || 0) === payload.points &&
+          (remote.season?.key || '') === (payload.season?.key || '') &&
+          (remote.season?.sp || 0) === (payload.season?.sp || 0) && (remote.no || null) === payload.no;
+        if (unchanged) return { queued: false };
+        tx.set(ref, payload, { merge: true });
+        if (queue) tx.set(ref.collection('rewardQueue').doc(now),
+          { uid: user.uid, queuedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        return { queued: queue };
+      });
+      // 핀 문서가 아직 없는 이전 계정은 기존과 같이 학습 기록만 저장할 수 있다.
+      const outcome = await within(saveDay(!!user).catch(e => {
+        if (e.code === 'permission-denied' && user && current()) return saveDay(false);
+        throw e;
+      }), 18000);
+      if (!current() || !outcome) return;
+      if (outcome.conflict) {
+        readProgress(ctx, outcome.conflict);
+        ctx.sync = 'conflict';
+        return renderBadge();
+      }
+      ctx.day = day;
+      ctx.checked = Date.now();
+      ctx.sync = 'saved';
+      blocked = false;
       renderBadge();
-      APP.toast('☁️ 서버에 있던 더 앞선 기록을 가져왔어요 (' + c.points + 'P)');
-    }).catch(function () { });
+      // 지급 확인은 교사 영수증에서 한다. 실패 시 서버의 기존 복구 경로가 처리한다.
+      if (outcome.queued) {
+        user.getIdToken().then(token => {
+          if (!active(ctx)) return;
+          return fetch('/api/grownd', { method: 'POST', keepalive: true,
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ action: 'automatic', code: c.code, nick: c.nick, date: now }) });
+        }).catch(() => {});
+      }
+    } catch (e) { fail(ctx, seq, e); }
+  }
+
+  // 다른 기기의 원본 이력은 복원하지 않는다. 서버에서 확인한 오늘 합계와 표시용 마을만 반영한다.
+  async function refresh() {
+    const ctx = state(), c = ctx.student;
+    if (!c) return;
+    clearTimeout(syncTm);
+    const seq = ++writeSequence;
+    ctx.sync = 'waiting';
+    STUDENT.updateState();
+    try {
+      const doc = await within(needFirebase().then(() => stuRef(c).get({ source: 'server' })), 12000);
+      if (!active(ctx) || seq !== writeSequence) return;
+      if (!doc.exists) throw Object.assign(new Error('학생 확인 필요'), { code: 'permission-denied' });
+      if (doc.metadata?.fromCache) throw new Error('연결을 확인해 주세요.');
+      const d = doc.data();
+      readProgress(ctx, d);
+      const local = REPORT.summarize(ctx.date);
+      if (!hasActivity(local)) ctx.sync = hasActivity(ctx.day) ? 'saved' : 'idle';
+      else if (!includesPrevious(local, ctx.day)) ctx.sync = 'conflict';
+      else if (sameSummary(local, ctx.day) && (d.points || 0) >= (c.points || 0) &&
+        (d.season?.sp || 0) >= (c.season?.sp || 0)) ctx.sync = 'saved';
+      else scheduleSync();
+      renderBadge();
+      if (document.body.dataset.screen === 'village') VILLAGE.render();
+    } catch (e) { fail(ctx, seq, e); }
   }
 
   /* =========================================================
@@ -505,17 +653,11 @@ var CLOUD = (function () {
     var btn = $('btn-login'), badge = $('cloud-badge');
     if (!btn || !badge) return;
     var c = sess();
-    btn.classList.toggle('warn', !!(c && blocked));
-    if (c && blocked) {
-      btn.textContent = '⚠️ 기록이 안 올라가요 · 다시 로그인';
-      badge.textContent = '⚠️ ' + c.nick + ' · 이 컴퓨터에만 ' + (c.points || 0) + 'P (반에 안 올라감)';
-    } else if (c) {
-      btn.textContent = '🏫 ' + (c.className || '우리 반') + ' · ' + c.nick;
-      badge.textContent = '🏫 ' + c.nick + ' · ' + (c.points || 0) + 'P · Lv.' + (c.level || 1);
-    } else {
-      btn.textContent = '우리 반으로 시작';
-      badge.textContent = '';
-    }
+    btn.classList.toggle('alert', !!(c && blocked));
+    const text = c ? (blocked ? '다시 연결' : UI.esc(c.className || '우리 반') + '<span class="nickname"> · ' + UI.esc(c.nick) + '</span>') : '우리 반 연결';
+    btn.innerHTML = UI.icon('class', 21) + '<span>' + text + '</span>' + (c && !blocked ? UI.icon('down', 15) : '');
+    badge.textContent = c ? c.nick + ' · 누적 ' + (c.points || 0) + 'P · 레벨 ' + (c.level || 1) : '혼자 연습 중';
+    STUDENT.updateState();
     if (window.VILLAGE) VILLAGE.updateButton();
     if (window.GAMES && GAMES.paintGuestBar) GAMES.paintGuestBar();
     var pl = $('perk-line');
@@ -534,22 +676,25 @@ var CLOUD = (function () {
     $('cloud-no').value = (last && last.no) || '';
     $('cloud-msg').textContent = '';
     if (!$('cloud-modal').open) $('cloud-modal').showModal();
-    setTimeout(function () {
-      // 비어 있는 첫 칸에 커서를 둔다
-      var first = ['cloud-code', 'cloud-nick', 'cloud-pin'].filter(function (id) { return !$(id).value; })[0];
-      $(first || 'cloud-pin').focus();
-    }, 30);
+    // 창이 열린 뒤 사용자가 옮긴 포커스를 다시 빼앗지 않도록 동기 처리한다.
+    const first = ['cloud-code', 'cloud-nick', 'cloud-pin', 'cloud-no'].find(id => !$(id).value);
+    $(first || 'cloud-pin').focus();
   }
 
   function submit() {
     var code = $('cloud-code').value.trim();
     var nick = $('cloud-nick').value.trim();
     var pin = $('cloud-pin').value.trim();
-    var no = parseInt($('cloud-no').value, 10) || null;
+    const rawNo = $('cloud-no').value.trim();
+    var no = /^\d{1,2}$/.test(rawNo) ? Number(rawNo) : null;
     var msg = $('cloud-msg');
-    if (!/^\d{6}$/.test(code)) { msg.textContent = '학급코드는 숫자 6자리입니다.'; return; }
-    if (!nick) { msg.textContent = '별명을 적어 주세요. (진짜 이름 말고!)'; return; }
-    if (!/^\d{4}$/.test(pin)) { msg.textContent = '핀 번호는 숫자 4자리입니다.'; return; }
+    if (!/^\d{6}$/.test(code)) { msg.textContent = '학급코드 숫자 6자리를 적어 주세요.'; return; }
+    if (!nick) { msg.textContent = '별명을 적어 주세요.'; return; }
+    if (nick.includes('/') || /^\.\.?$|^__.*__$/.test(nick)) {
+      msg.textContent = '다른 별명을 적어 주세요. 슬래시나 마침표만으로 된 별명은 쓸 수 없어요.';
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) { msg.textContent = '핀 번호 숫자 4자리를 적어 주세요.'; return; }
     /* 출석번호는 필수 — 번호가 있어야 같은 아이가 별명을 바꿔
        계정을 두 개 만드는 것을 가입 단계에서 잡을 수 있다. */
     if (!no || no < 1 || no > 99) { msg.textContent = '출석번호를 적어 주세요.'; return; }
@@ -557,47 +702,62 @@ var CLOUD = (function () {
     var btn = $('cloud-ok');
     btn.disabled = true;
     msg.textContent = '연결하는 중…';
-    join(code, nick, pin, no)
-      .then(function (c) {
+    const connecting = join(code, nick, pin, no), id = joinId;
+    connecting.then(function (c) {
+        if (id !== joinId) return;
         $('cloud-modal').close();
-        APP.toast(c.className + ' 반에 ' + c.nick + '(으)로 연결됐습니다!');
+        APP.toast(c.className + ' · ' + c.nick + ' 이름표로 연결했어요.');
       })
-      .catch(function (e) { msg.textContent = e.message || '연결하지 못했습니다.'; })
-      .then(function () { btn.disabled = false; });
+      .catch(function (e) {
+        if (id !== joinId) return;
+        msg.textContent = e.code ? '연결하지 못했어요. 인터넷과 학급 정보를 확인해 주세요.' : e.message || '연결하지 못했어요.';
+      }).finally(function () { if (id === joinId) btn.disabled = false; });
   }
 
   function init() {
     if (!$('btn-login')) return;
-    // 로그인 버튼: 연결 전에는 교사/학생 고르기, 연결 뒤에는 끊기
+    // 연결 전에는 학급 참여, 연결 뒤에는 상태 확인과 연결 해제
     $('btn-login').onclick = function () {
       // 기록이 안 올라가는 중이면 끊지 말고 바로 다시 로그인 (join 이 이 기기 기록과 대조한다)
       if (sess() && blocked) { openModal(); return; }
-      if (sess()) { leave(); return; }
+      if (sess()) {
+        const c = sess();
+        UI.popup('우리 반 연결', '<p><b>' + UI.esc(c.className || '우리 반') + ' · ' + UI.esc(c.nick) +
+          '</b> 이름표로 연습하고 있어요.</p><div class="callout">' + STUDENT.syncLine() +
+          '</div><div class="popactions">' + UI.soft('disconnect', '연결 끊기') + UI.primary('dismiss', '계속 연습하기', 'check') + '</div>');
+        $('choices').querySelector('[data-do="disconnect"]').onclick = () => { $('choices').close(); leave(); };
+        return;
+      }
       openModal();
     };
-    $('login-cancel').onclick = function () { $('login-modal').close(); };
-    $('login-student').onclick = function () {
-      $('login-modal').close();
-      openModal();
-    };
-    $('login-teacher').onclick = function () { location.href = 'teacher.html'; };
     $('cloud-ok').onclick = submit;
-    $('cloud-cancel').onclick = function () { $('cloud-modal').close(); };
+    function cancelJoin() {
+      joinId++;
+      $('cloud-pin').value = '';
+      $('cloud-ok').disabled = false;
+    }
+    $('cloud-modal').addEventListener('cancel', cancelJoin);
+    $('cloud-modal').addEventListener('close', function () { $('cloud-pin').value = ''; });
+    $('cloud-cancel').onclick = function () { cancelJoin(); $('cloud-modal').close(); };
     ['cloud-code', 'cloud-nick', 'cloud-pin', 'cloud-no'].forEach(function (id) {
       $(id).addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); submit(); }
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !$('cloud-ok').disabled) { e.preventDefault(); submit(); }
       });
     });
     renderBadge();
     // 어제 하다 만 세션이 있으면 서버와 대조한 뒤 오늘 기록을 이어 올린다
-    if (sess()) { refresh(); scheduleSync(); fetchGameRule(); }
+    if (sess()) { refresh(); fetchGameRule(); }
+    window.addEventListener('online', function () {
+      if (sess()) { fetchGameRule(); if (state().sync === 'error') sync(); }
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfNeeded(); });
   }
 
   document.addEventListener('DOMContentLoaded', init);
 
   return {
     onActivity: onActivity, renderBadge: renderBadge, sync: sync, join: join,
-    refresh: refresh,
+    refresh, reset, state, openModal, fetchGameRule, refreshIfNeeded,
     perks: perks, gameGate: gameGate,
     /** Firestore 를 빌려 쓴다 (반 순위 등). SDK 를 아직 안 받았으면 그때 받는다. */
     db: function () { return needFirebase(); }

@@ -177,87 +177,206 @@ var GAMES = (function () {
      게임 선택 화면
      ========================================================= */
 
-  /** 교사가 정한 게임 열림 규칙(요일·시간) 확인. 닫혀 있으면 홈으로. */
-  function gateOk() {
-    if (!window.CLOUD || !CLOUD.gameGate) return true;
-    var r = CLOUD.gameGate();
-    if (r.open) return true;
-    APP.show('home');
-    APP.toast('🔒 ' + r.msg);
-    return false;
-  }
+  // 이름과 팀명은 실제 게임 등록 정보에서 가져온다.
+  const PRACTICE_GAMES = [
+   ['defense','낱말 방어전','위에서 내려오는 낱말을 쳐서 방어선을 지켜요.','떨어지는 낱말을 끝까지 읽어요.'],
+   ['race','컴퓨터와 달리기','낱말을 하나씩 쳐서 결승선까지 달려요.','여러 낱말을 이어서 쳐요.'],
+   ['mole','두더지 타자','갈색 몸의 두더지가 든 낱말만 골라요.','글자를 치기 전에 몸 색과 모양을 봐요.'],
+   ['erase','낱말 맞추기','흩어진 자음과 모음을 모아 낱말을 만들어요.','같은 자모로 다른 낱말도 만들 수 있어요.'],
+   ['spell','마법사 주문','약점에 맞는 주문을 골라 보스를 물리쳐요.','어느 낱말을 칠지 먼저 골라요.']
+  ];
+  const STUDENT_INFO = {
+   flip:['전체 자리','컴퓨터의 낱말을 쳐서 판을 내 색으로 바꿔요.','가장 짧은 낱말부터 찾아요.','처음에는 25칸씩 가져요. 판 상점에서 산 만큼 내 칸이 늘어요.'],
+   dig:['과자 이름','봉지에 적힌 과자 이름을 쳐서 과자를 캐요.','긴 이름은 두 덩어리로 나눠 읽어요.','게임에 정해 둔 과자 이름이 나와요.'],
+   fire:['전체 자리','심지가 다 타기 전에 폭죽의 낱말을 쳐요.','폭탄을 피해 폭죽에 적힌 글만 읽어요.','제한 시간은 2분이에요.'],
+   claw:['자체 7단계','인형 위의 낱말을 쳐서 집게로 뽑아요.','처음에는 기본 자리 낱말을 쳐요.','한 단계에 3문제씩 총 21문제예요.'],
+   bomb:['기본 → 전체','안전한 칸의 낱말을 골라요. 폭탄이면 한 번 더 쳐서 심지를 꺼요.','주변 여덟 칸의 숫자도 살펴봐요.','첫 단계는 아홉 칸에 폭탄 하나예요.'],
+   zoo:['난이도 3종','우리를 나온 동물의 낱말을 쳐서 잡아요.','하이에나의 낱말은 지나가게 둬요.','쉬움은 기본 자리부터 시작해요.'],
+   base:['단계 선택','공에 적힌 낱말을 쳐서 안타를 날려요.','수비할 때 맞히면 아웃을 잡아요.','3회까지 공격과 수비를 번갈아 해요. 동점이면 최대 6회까지 해요.'],
+   doble:['자체 4단계','두 카드에서 같은 낱말을 찾아요.','같은 낱말 하나를 골라 정확하게 쳐요.','첫 문제는 25초예요. 다음 문제부터 조금씩 짧아져요.'],
+   gun:['단계 선택 · 마우스','낱말을 쳐서 장전하고 마우스로 몬스터를 맞혀요.','한 손은 마우스로 옮겨야 해요.','시작하기 전에 마우스를 준비해요.']
+  };
 
-  /** 로그인 안 한 학생의 하루 게임 시간이 남았는지 확인 */
-  function guestOk() {
-    if (!window.GUEST || GUEST.canPlay()) return true;
-    APP.show('home');
-    guestOverModal();
-    return false;
-  }
+  const ORIGINAL_PDF = { flip: 'game_vibe/20260813104500.pdf', dig: 'game_vibe/20260813104514.pdf', fire: 'game_vibe/20260813104526.pdf' };
+  let chosenStudent = 'claw', chosenPractice = 'defense', lastVersion = -1, ticket = 0;
 
-  /** 게임 선택 화면 위쪽 안내띠 — 로그인한 학생에겐 보이지 않는다 */
-  function paintGuestBar() {
-    document.querySelectorAll('[data-guestbar]').forEach(function (el) {
-      if (!window.GUEST || !GUEST.isGuest()) { el.hidden = true; return; }
-      var r = GUEST.remainToday();
-      el.hidden = false;
-      el.classList.toggle('empty', r <= 0);
-      el.innerHTML = '<span class="gi">⏱</span>'
-        + '<span class="gt">' + (r > 0
-          ? '로그인하지 않으면 게임은 <b>한 판 ' + GUEST.mmss(GUEST.PER_ROUND) + '</b>, '
-            + '하루 ' + GUEST.mmss(GUEST.DAILY) + '까지예요. 오늘 남은 시간 <b>' + GUEST.mmss(r) + '</b>'
-          : '오늘 게임 체험 시간을 다 썼어요. 타자 연습은 계속할 수 있어요!') + '</span>'
-        + '<button class="btn primary sm" data-guestlogin>🔑 로그인</button>';
-      el.querySelector('[data-guestlogin]').onclick = function () {
-        var lm = $('login-modal');
-        if (lm && !lm.open) lm.showModal();
-      };
-    });
-  }
-
-  /** "오늘 체험 시간을 다 썼어요" 안내 */
-  function guestOverModal() {
-    APP.toast('⏱ 오늘 게임 체험 시간(' + GUEST.mmss(GUEST.DAILY) + ')을 다 썼어요. '
-      + '우리 반으로 로그인하면 계속할 수 있어요!');
-    var lm = $('login-modal');
-    if (lm) setTimeout(function () { if (!lm.open) lm.showModal(); }, 400);
-  }
-
-  function openSelect() {
-    if (!gateOk()) return;
-    var lvBox = $('game-levels');
-    lvBox.innerHTML = '';
-    DATA.LEVELS.forEach(function (lv) {
-      var b = document.createElement('button');
-      b.className = 'chip' + (lv.no === sel.level ? ' sel' : '');
-      b.textContent = lv.no + '단계';
-      b.title = lv.hint;
-      b.onclick = function () { sel.level = lv.no; openSelect(); };
-      lvBox.appendChild(b);
-    });
-
-    var TIP = {
-      first: '컴퓨터를 처음 만지는 친구에게',
-      easy: '자판이 조금 익숙해졌다면',
-      normal: '자리를 다 외웠다면',
-      hard: '빠르게 칠 수 있다면'
+  function info(id) {
+    const entry = STUDENT_INFO[id];
+    const general = PRACTICE_GAMES.find(g => g[0] === id);
+    return {
+      name: GAME_NAME[id], credit: STUDENT_CREDIT[id], student: !!entry,
+      tag: entry?.[0] || sel.level + '단계 · ' + diffOf().name,
+      desc: entry?.[1] || general?.[2] || EXT[id]?.desc,
+      tip: entry?.[2] || general?.[3], rule: entry?.[3],
+      pdf: EXT[id]?.pdf || ORIGINAL_PDF[id]
     };
-    var dBox = $('game-diffs');
-    dBox.innerHTML = '';
-    DIFFS.forEach(function (d) {
-      var b = document.createElement('button');
-      b.className = 'chip' + (d.id === sel.diff ? ' sel' : '');
-      b.textContent = d.name;
-      b.title = TIP[d.id] || '';
-      b.onclick = function () { sel.diff = d.id; openSelect(); };
-      dBox.appendChild(b);
-    });
-    var tip = $('diff-tip');
-    if (tip) tip.textContent = TIP[sel.diff] || '';
-
-    paintGuestBar();
-    APP.show('gamesel');
   }
+
+  function paintGuestBar() {
+    document.querySelectorAll('[data-guestbar]').forEach(el => {
+      el.hidden = !GUEST.isGuest();
+      if (el.hidden) return;
+      const r = GUEST.remainToday();
+      el.innerHTML = UI.icon('clock', 20) +
+        '<span>한 판 1분 · 이 기기에서 하루 5분 · 오늘 남은 시간 <b>' + GUEST.mmss(r) + '</b></span>' +
+        UI.link('rejoin', '우리 반 연결', 'class');
+    });
+  }
+
+  function message(reason) {
+    if (!GUEST.canPlay()) return { title: '오늘 게임 체험을 마쳤어요', text: '이 기기에서 하루 5분을 모두 썼어요. 연습과 마을 엽서는 더 할 수 있어요.', guest: true };
+    if (!reason.open) return { title: reason.checking ? '게임 시간을 확인하고 있어요' :
+      reason.retry ? '지금은 게임 시간을 알 수 없어요' : '지금은 연습할 시간이에요',
+      text: reason.checking ? '' : reason.msg, checking: reason.checking, retry: reason.retry };
+    return null;
+  }
+
+  function showBlocked(reason) {
+    const box = $('game-blocked');
+    $('gallery-content').hidden = true;
+    box.hidden = false;
+    box.innerHTML = `<h2>${esc(reason.title)}</h2><p>${esc(reason.text)}</p>
+      <div class="actions">${UI.primary('start', '연습 시작하기', 'enter')}${UI.link('village', '마을 둘러보기')}
+      ${reason.guest ? UI.link('rejoin', '우리 반 연결') : reason.checking ? '' : UI.soft('retry-games', '시간 다시 확인')}</div>`;
+    const retry = box.querySelector('[data-do="retry-games"]');
+    if (retry) retry.onclick = () => openGallery(document.body.dataset.screen === 'studentsel');
+    if (!reason.checking) box.querySelector('.primary').focus({ preventScroll: true });
+  }
+
+  function gameOptions() {
+    const tip = { first: '처음 키보드를 만날 때', easy: '자리가 조금 익숙해졌을 때',
+      normal: '자리를 다 외웠을 때', hard: '빠르게 칠 수 있을 때' };
+    const build = (el, rows, prop) => {
+      el.replaceChildren();
+      rows.forEach(([value, label, desc]) => {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.title = desc;
+        b.setAttribute('aria-pressed', value === sel[prop]);
+        b.onclick = () => {
+          sel[prop] = value;
+          Array.from(el.children).forEach(btn => btn.setAttribute('aria-pressed', btn === b));
+          renderDetail(chosenPractice);
+          $('diff-tip').textContent = tip[sel.diff];
+        };
+        el.appendChild(b);
+      });
+    };
+    build($('game-levels'), DATA.LEVELS.map(l => [l.no, l.no + '단계', l.hint]), 'level');
+    build($('game-diffs'), DIFFS.map(d => [d.id, d.name, tip[d.id]]), 'diff');
+    $('diff-tip').textContent = tip[sel.diff];
+  }
+
+  function renderDetail(id) {
+    const item = info(id);
+    const bests = Object.keys(APP.rec.games).filter(k => k.startsWith(id + '_student'));
+    const best = item.student ? Math.max(0, ...bests.map(k => APP.rec.games[k])) :
+      APP.rec.games[id + '_' + sel.level + '_' + sel.diff] || 0;
+    const title = item.student ? '기획 · ' + item.credit : item.tag;
+    const pdf = item.pdf ? `<a class="link" target="_blank" rel="noopener noreferrer" href="${UI.esc(item.pdf)}"
+      aria-label="${UI.esc(item.name)} 손글씨 기획서 PDF, 새 창">손글씨 기획서 ${UI.icon('book', 18)}</a>` : '';
+    const rule = item.rule || (id === 'defense' ? '눈꽃은 멈춤, 폭탄은 한꺼번에 지우기, 하트는 방어선 회복, 별은 두 배 점수예요.' : '');
+    const panel = $('game-detail');
+    panel.innerHTML = `<div class="game-title"><h2>${esc(item.name)}</h2><span>${esc(title)}</span></div>
+      <button class="game-image" aria-label="${esc(item.name)} 규칙 살펴보기">
+        <img src="img/games/${id}.jpg" alt="" width="640" height="360">
+        <span>${UI.icon('eye', 19)} 규칙 살펴보기</span>
+      </button>
+      <p class="game-desc">${esc(item.desc)} <span>${esc(item.tip || '')}</span></p>
+      <div class="game-actions">
+        <button class="primary" data-start-game="${id}">게임 시작 ${UI.icon('enter')}</button>${pdf}
+        <span class="small">${best ? (item.student ? '이 작품 ' : '이 설정 ') + '최고 ' + Number(best).toLocaleString() + '점' : ''}</span>
+      </div>`;
+    panel.querySelector('.game-image').onclick = () => {
+      UI.popup(item.name, `<img src="img/games/${id}.jpg" alt="${esc(item.name)} 게임 화면" class="full-game">
+        <p class="small">${esc(title)}${item.student ? ' · ' + esc(item.tag) : ''}</p>
+        <p>${esc(item.desc)} ${esc(rule)}</p><div class="popactions">${UI.soft('dismiss', '목록으로')}
+        <button class="primary" data-start-game="${id}">게임 시작 ${UI.icon('enter')}</button></div>`, 'widepop');
+    };
+  }
+
+  function listGames(student, focus) {
+    const ids = student ? ['flip', 'dig', 'fire', ...EXT_ORDER] : PRACTICE_GAMES.map(g => g[0]);
+    const active = student ? chosenStudent : chosenPractice;
+    $('game-blocked').hidden = true;
+    $('game-blocked').replaceChildren();
+    $('gallery-content').hidden = false;
+    $('game-options').hidden = student;
+    $('game-store').hidden = !student;
+    $('perk-line').hidden = student;
+    $('game-list-title').textContent = student ? '학생 작품 ' + ids.length + '개' : '타자 게임 ' + ids.length + '개';
+    $('game-list-sub').textContent = student ? '작품마다 나오는 낱말이 달라요' : '고른 단계의 자리만 나와요';
+    const list = $('game-list');
+    list.replaceChildren();
+    ids.forEach((id, i) => {
+      const row = info(id);
+      const b = document.createElement('button');
+      b.setAttribute(student ? 'data-sgame' : 'data-game', id);
+      b.setAttribute('aria-pressed', id === active);
+      b.setAttribute('aria-controls', 'game-detail');
+      b.classList.toggle('selected', id === active);
+      b.innerHTML = `<span class="num">${String(i + 1).padStart(2, '0')}</span><b>${esc(row.name)}</b>
+        <span class="gtag">${student ? esc(row.tag) : ''}</span>${UI.icon('right', 18)}`;
+      b.onclick = () => {
+        if (student) chosenStudent = id;
+        else chosenPractice = id;
+        Array.from(list.children).forEach(btn => {
+          btn.classList.toggle('selected', btn === b);
+          btn.setAttribute('aria-pressed', btn === b);
+        });
+        renderDetail(id);
+        $('game-detail').querySelector('[data-start-game]').focus({ preventScroll: true });
+        if (matchMedia('(max-width:899px)').matches) $('game-detail').scrollIntoView({ block: 'start' });
+      };
+      list.appendChild(b);
+    });
+    if (student) renderStudent();
+    else gameOptions();
+    renderDetail(active);
+    paintGuestBar();
+    if (focus) list.querySelector('.selected').focus({ preventScroll: true });
+  }
+
+  function mountGallery(student) {
+    const name = student ? 'studentsel' : 'gamesel';
+    $('s-' + name).appendChild($('gallery'));
+    $('gallery-label').textContent = student ? '신답초등학교 여름캠프' : '단계별 낱말 연습';
+    $('gallery-heading').textContent = student ? '학생 작품관' : '타자 게임';
+    ['student-tab', 'standard-tab'].forEach((id, i) => {
+      const on = student === (i === 0);
+      $(id).setAttribute('aria-pressed', on);
+      $(id).classList.toggle('selected', on);
+    });
+    APP.show(name);
+  }
+
+  function resetSelection() {
+    if (lastVersion === APP.version()) return;
+    lastVersion = APP.version();
+    chosenStudent = 'claw';
+    chosenPractice = 'defense';
+    sel = { level: APP.choice().level, diff: 'first' };
+  }
+
+  async function openGallery(student, id) {
+    const request = ++ticket;
+    resetSelection();
+    if (student && STUDENT_CREDIT[id]) chosenStudent = id;
+    const fromGame = document.body.dataset.screen === 'game';
+    mountGallery(student);
+    const page = APP.viewId();
+    if (APP.rec.cloud) {
+      showBlocked(message({ checking: true }));
+      await CLOUD.fetchGameRule();
+      if (request !== ticket || APP.viewId() !== page) return;
+    }
+    const reason = message(CLOUD.gameGate());
+    if (reason) return showBlocked(reason);
+    listGames(student, fromGame);
+  }
+
+  function openSelect() { return openGallery(false); }
+  function openStudent(id) { return openGallery(true, id); }
 
   /* =========================================================
      공통 준비 / 정리
@@ -333,10 +452,13 @@ var GAMES = (function () {
     };
     var onKey = function (e) {
       // 입력창이 포커스를 가진 채로 엔터가 오면 게임 쪽 처리로 새지 않게 막는다
+      if (e.isComposing || e.keyCode === 229 || e.repeat || e.target.closest('button,input,select,a')) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); }
     };
     document.addEventListener('keydown', onKey, true);
     G._introKey = onKey;
+    ov.tabIndex = -1;
+    ov.focus({ preventScroll: true });
     ov.onclick = next;
   }
 
@@ -362,8 +484,11 @@ var GAMES = (function () {
   }
 
   function stop() {
-    if (window.GUEST) GUEST.end();
     if (!G) return;
+    $('toast').classList.remove('on');
+    composing = false;
+    wantCommit = false;
+    if (window.GUEST) GUEST.end();
     if (G.raf) cancelAnimationFrame(G.raf);
     if (G._introKey) document.removeEventListener('keydown', G._introKey, true);
     if (G._cdTimer) clearInterval(G._cdTimer);
@@ -692,7 +817,7 @@ var GAMES = (function () {
     var el = document.createElement('div');
     el.className = 'falling' + (item ? ' item' : '');
     var x = 12 + Math.random() * 76;
-    el.style.left = x + '%';
+    el.style.left = 'clamp(min(23%, 92px), ' + x + '%, max(77%, 100% - 92px))';
     el.style.top = '0%';
     if (item) el.style.setProperty('--ic', ITEMS[item].color);
     $('stage').appendChild(el);
@@ -1134,9 +1259,7 @@ var GAMES = (function () {
     // 규칙 안내 — 무엇을 치면 안 되는지 먼저 알려 준다
     var rule = document.createElement('div');
     rule.className = 'molerule';
-    rule.innerHTML = '두더지가 든 낱말만 치세요 · ' +
-      '<span class="bad">토끼와 개구리</span>를 치면 점수가 깎여요 · ' +
-      '다들 가면을 쓰고 나오기도 해요 — 얼굴 말고 <b>몸 색</b>을 보세요! 갈색 몸이 두더지예요';
+    rule.innerHTML = '<b>갈색 몸</b>의 두더지만 쳐요. <span class="bad">토끼와 개구리</span>는 점수가 깎여요.';
     st.appendChild(rule);
   }
 
@@ -1676,17 +1799,9 @@ var GAMES = (function () {
   }
   function renderStudent() {
     var el = $('tycoin');
-    if (el) el.textContent = '🪙 ' + stu().coin;
+    if (el) el.textContent = '타자코인 ' + (APP.rec.student?.coin || 0) + '개';
     var b = document.querySelector('[data-best="student"]');
     if (b) b.textContent = stu().coin ? '🪙 타자코인 ' + stu().coin : '';
-  }
-
-  /** 학생 게임 선택 화면 */
-  function openStudent() {
-    if (!gateOk()) return;
-    renderStudent();
-    paintGuestBar();
-    APP.show('studentsel');
   }
 
   /* ---------- 1) 타자 판뒤집기 (기획 · 남자팀) ---------- */
@@ -1920,6 +2035,8 @@ var GAMES = (function () {
       var w = names[i];
       var el = document.createElement('div');
       el.className = 'snack';
+      el.style.setProperty('--slot-x', (i === 13 ? 67 : (i % 3 + .5) * 100 / 3) + '%');
+      el.style.setProperty('--slot-y', (Math.floor(i / 3) * 20 + 10) + '%');
       var x = slots[i][0] + (Math.random() * 4 - 2);
       var y = slots[i][1] + (Math.random() * 4 - 2);
       el.style.left = x + '%';
@@ -1948,7 +2065,10 @@ var GAMES = (function () {
     item.dead = true;
     G.dug++;
 
-    var cave = G.cave, x = item.x, y = item.y;
+    var cave = G.cave;
+    const rect = item.el.getBoundingClientRect(), area = cave.getBoundingClientRect();
+    const x = (rect.left + rect.width / 2 - area.left) / area.width * 100;
+    const y = (rect.top + rect.height / 2 - area.top) / area.height * 100;
 
     // 호미가 날아와 두 번 내려찍고, 그다음 봉지가 뽑혀 나온다
     var hoe = document.createElement('div');
@@ -2041,7 +2161,7 @@ var GAMES = (function () {
   function makeRocket(w, x, bomb) {
     var el = document.createElement('div');
     el.className = 'rocket' + (bomb ? ' bombitem' : '');
-    el.style.left = x + '%';
+    el.style.left = 'clamp(min(20%, 80px), ' + x + '%, max(80%, 100% - 80px))';
     el.innerHTML =
       (bomb ? '<div class="warns">쓰지 마시오!</div>' : '') +
       '<div class="rico">' + (bomb ? '💣' : '🧨') + '</div>' +
@@ -2150,8 +2270,10 @@ var GAMES = (function () {
   /* ---------- 판 상점 (기획서의 Shop 화면) ---------- */
   function openShop() {
     var s = stu();
-    var back = document.createElement('div');
+    const back = document.createElement('dialog');
     back.className = 'shop-back';
+    back.setAttribute('aria-label', '판 상점');
+    back.onclose = () => back.remove();
     var items = '';
     for (var i = 1; i <= 10; i++) {
       var price = i * 100;    // 기획서: 판 1개 100코인 … 판 10개 1000코인
@@ -2167,13 +2289,14 @@ var GAMES = (function () {
     back.innerHTML =
       '<div class="shop"><h3>🪙 판 상점</h3>' +
       '<p class="desc">판뒤집기에서 이기면 타자코인 <b>20개</b>를 받아요. 판을 사면 다음 판뒤집기를 ' +
-      '<b>내 판이 더 많은 상태</b>로 시작합니다. 판은 순서대로만 살 수 있고 최대 10개까지예요. (기획 · 남자팀)</p>' +
+      '<b>내 판이 더 많은 상태</b>로 시작해요. 판은 순서대로만 살 수 있고 최대 10개까지예요. (기획 · 남자팀)</p>' +
       '<div class="shop-grid">' + items + '</div>' +
       '<div class="shop-foot"><span class="tycoin">🪙 ' + s.coin + '</span><div class="spacer"></div>' +
       '<button class="btn" id="shop-close">닫기</button></div></div>';
     document.body.appendChild(back);
+    back.showModal();
     back.addEventListener('click', function (e) {
-      if (e.target === back || e.target.id === 'shop-close') { back.remove(); return; }
+      if (e.target === back || e.target.id === 'shop-close') { back.close(); return; }
       var buy = e.target.getAttribute && e.target.getAttribute('data-buy');
       if (buy) {
         var n = parseInt(buy, 10), cost = n * 100;
@@ -2182,7 +2305,7 @@ var GAMES = (function () {
           s.boards = n;
           APP.save();
           renderStudent();
-          back.remove();
+          back.close();
           openShop();
         }
       }
@@ -2250,8 +2373,7 @@ var GAMES = (function () {
       gLogin.onclick = function () {
         stop();
         APP.show('home');
-        var lm = $('login-modal');
-        if (lm && !lm.open) lm.showModal();
+        CLOUD.openModal();
       };
     }
     if (window.GUEST && !GUEST.canPlay()) {
@@ -2276,20 +2398,35 @@ var GAMES = (function () {
       + '<span class="gt">' + (r > 0
         ? '⏱ 오늘 남은 체험 시간 <b>' + GUEST.mmss(r) + '</b>'
         : '⏱ 오늘 체험 시간을 다 썼어요') + '</span>'
-      + '<span class="gs">우리 반으로 로그인하면 시간 제한 없이 하고, 마을도 자라나요.</span>'
-      + '<button class="btn primary sm" id="go-login">🔑 로그인하고 계속하기</button>'
+      + '<span class="gs">우리 반에 연결하면 선생님이 정한 시간에 게임을 할 수 있어요.</span>'
+      + '<button class="btn primary sm" id="go-login">우리 반 연결하기</button>'
       + '</div>';
   }
 
   /* =========================================================
      시작 / 초기화
      ========================================================= */
-  function start(id) {
-    if (!gateOk()) return;
-    if (!guestOk()) return;
-    if (window.GUEST && GUEST.isGuest()) {
-      APP.toast('⏱ 체험 ' + GUEST.mmss(GUEST.roundSec()) + ' — 로그인하면 제한 없이 할 수 있어요');
+  async function start(id) {
+    if (!Object.hasOwn(GAME_NAME, id)) return;
+    resetSelection();
+    const request = ++ticket, page = APP.viewId();
+    const student = !!STUDENT_CREDIT[id];
+    if (student) chosenStudent = id; else chosenPractice = id;
+    if ($('choices').open) $('choices').close();
+    if (APP.rec.cloud) {
+      APP.toast('우리 반 게임 시간을 확인하고 있어요.');
+      await CLOUD.fetchGameRule();
+      if (request !== ticket || APP.viewId() !== page) return;
+      $('toast').classList.remove('on');
     }
+    const reason = message(CLOUD.gameGate());
+    if (reason) {
+      stop();
+      mountGallery(student);
+      return showBlocked(reason);
+    }
+    // 남은 시간은 상단 시계에 표시한다. 입력칸 위를 알림이 가리지 않게 한다.
+    $('toast').classList.remove('on');
     if (id === 'defense') startDefense();
     else if (id === 'race') startRace();
     else if (id === 'mole') startMole();
@@ -2323,32 +2460,6 @@ var GAMES = (function () {
     STUDENT_CREDIT[id] = def.credit;
     EXT[id] = def;
     EXT_ORDER.push(id);
-  }
-
-  /** 홈 "학생이 만든 게임" 목록에 등록된 게임 카드를 붙인다 */
-  function renderExtCards() {
-    var grid = document.querySelector('.student-grid');
-    if (!grid) return;
-    EXT_ORDER.forEach(function (id) {
-      if (grid.querySelector('[data-sgame="' + id + '"]')) return;
-      var d = EXT[id];
-      var c = document.createElement('div');
-      c.className = 'sgame-card';
-      c.setAttribute('data-sgame', id);
-      c.setAttribute('role', 'button');
-      c.setAttribute('tabindex', '0');
-      c.innerHTML =
-        '<div class="ico">' + esc(d.icon || '🎮') + '</div>' +
-        '<div class="body"><h3>' + esc(d.name) + '</h3><p>' + esc(d.desc || '') + '</p></div>' +
-        '<div class="side"><span class="credit">기획 · ' + esc(d.credit) + '</span>' +
-        (d.pdf ? '<a class="pdflink" href="' + esc(d.pdf) + '" target="_blank" rel="noopener">📄 기획서</a>' : '') +
-        '</div>';
-      c.onclick = function (e) {
-        if (e.target.closest && e.target.closest('a')) return;
-        start(id);
-      };
-      grid.appendChild(c);
-    });
   }
 
   /* 게임 파일들이 쓰는 공용 도구 — 여기 있는 것만 쓴다 */
@@ -2388,15 +2499,13 @@ var GAMES = (function () {
   };
 
   function init() {
-    document.querySelectorAll('.game-card').forEach(function (b) {
-      b.onclick = function () { start(b.dataset.game); };
+    document.addEventListener('click', e => {
+      const launch = e.target.closest('[data-start-game]');
+      if (launch) start(launch.dataset.startGame);
     });
-    // 학생이 만든 게임 — 홈 섹션 카드에서 바로 시작 (기획서 링크는 제외)
-    document.querySelectorAll('.sgame-card').forEach(function (c) {
-      c.onclick = function (e) {
-        if (e.target.closest && e.target.closest('a')) return;
-        start(c.dataset.sgame);
-      };
+    document.addEventListener('keydown', e => {
+      if (document.body.dataset.screen !== 'game' || e.key !== 'Escape' || e.isComposing || composing || e.keyCode === 229) return;
+      if (e.target !== $('gamein') && !document.querySelector('dialog[open]')) $('btn-game-exit').click();
     });
     var shopBtn = $('btn-shop');
     if (shopBtn) shopBtn.onclick = openShop;
@@ -2409,7 +2518,6 @@ var GAMES = (function () {
       };
       kbBtn.classList.toggle('on', kbOn());
     }
-    renderExtCards();
     renderStudent();
     var gi = $('gamein');
     gi.addEventListener('input', onGameInput);
@@ -2420,7 +2528,7 @@ var GAMES = (function () {
       setTimeout(function () { onGameInput(c); }, 0);
     });
     gi.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.isComposing && !composing && e.keyCode !== 229) {
         var wasStudent = G && G.student;
         stop();
         if (wasStudent) openStudent(); else openSelect();
@@ -2456,10 +2564,10 @@ var GAMES = (function () {
   }
 
   return {
-    init: init, openSelect: openSelect, openStudent: openStudent,
+    init, info, openSelect, openStudent,
     start: start, stop: stop, renderStudent: renderStudent,
     /** 주소(#game/○○)에 적힌 것이 진짜 있는 게임인지 확인한다 */
-    has: function (id) { return !!(GAME_NAME[id] && (EXT[id] || BUILTIN[id])); },
+    has: function (id) { return Object.hasOwn(GAME_NAME, id) && !!(EXT[id] || BUILTIN[id]); },
     register: register, api: api, paintGuestBar: paintGuestBar
   };
 })();

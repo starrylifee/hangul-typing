@@ -1,142 +1,175 @@
-/* =========================================================
-   teacher.css — 교사 대시보드 전용
-   전자칠판(스크롤 최소, 큰 글씨) 기준. 표만 안에서 스크롤.
-   ========================================================= */
+/* 학생 명단과 교사 설정. 전자칠판 공통 스타일은 renewal.css에 둔다. */
+body.staff .brand, body.staff .teacher-head .soft, .class-sync, .date-tools, .manage-group,
+.teacher-admin, .td-head, .td-manage, .t-btnrow, .detail-status {
+  display:flex;align-items:center;gap:12px
+}
+body.staff .brand,body.staff .teacher-head .soft { display:inline-flex;min-height:44px;font-weight:720;border-radius:9px;justify-content:center }
+body.staff .login-area { min-height:calc(100dvh - 90px);display:grid;grid-template-columns:4fr 5fr;align-items:center;gap:5vw;padding:7vh 0 }
+body.staff .login-area h1 { margin:10px 0 16px;font-size:clamp(38px,3.6vw,58px) }
+body.staff .login-area p { max-width:400px;font-size:20px;line-height:1.65;color:var(--quiet);margin-bottom:32px }
+body.staff #login-msg { margin-block:12px 0;color:var(--bad);font-size:17px }
+#login-keys { min-width:0 }
+body.staff #t-main { margin-block:0 }
+body.staff .teacher-head .actions { justify-content:flex-end }
+body.staff #class-select, body.staff input:not([type=checkbox],[type=radio]) {
+  background:#fff;border:1px solid #acbccc;color:var(--ink);min-height:46px;border-radius:9px;
+  padding:9px 12px;font-size:17px;color-scheme:light;font-weight:590;min-width:0
+}
+body.staff #class-select { max-width:300px;height:50px }
+body.staff .teacher-opts { gap:clamp(6px,1.2vw,20px);flex-wrap:wrap }
+body.staff .teacher-opts .setting { gap:7px;padding:8px 10px }
+body.staff .setting.on { background:#deeaff;color:var(--blue);font-weight:740 }
+.date-tools { margin-left:auto;gap:6px }
+body.staff #stu-date { width:156px;padding:6px 8px;min-height:44px;font-size:16px }
+body.staff #history-note { padding:12px 4px 0;color:#824208 }
+.t-pane { display:none }
+.t-pane.on { display:block }
+body.staff .table-outer { overflow:visible }
+body.staff #stu-table { table-layout:fixed }
+body.staff #stu-table thead th { position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line) }
+body.staff #stu-table thead th:first-child { border-radius:14px 0 0 0 }
+body.staff #stu-table thead th:last-child { border-radius:0 14px 0 0;width:70px }
+body.staff #stu-table tbody tr { cursor:pointer }
+body.staff #stu-table .status-cell { padding-block:8px }
+body.staff .status-cell.none { font-weight:510;color:var(--quiet) }
+body.staff .row-name { text-align:left;justify-content:flex-start;max-width:100%;overflow-wrap:anywhere;white-space:normal }
+body.staff .row-name .num { flex:none }
+body.staff .teacher-bottom { margin-block:13px }
+body.staff .teacher-admin { flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);padding:15px 0 20px;gap:0 16px }
+body.staff .manage-group { flex-wrap:wrap;gap:4px 18px }
+body.staff .teacher-admin .link { font-size:16px }
+body.staff #class-code { color:var(--blue);font-weight:780;letter-spacing:.08em }
+body.staff .empty-state,body.staff .t-empty { font-size:18px;text-align:center;color:var(--quiet);padding:50px 16px }
+body.staff .t-card {
+  background:var(--white);border:1px solid var(--line);border-radius:16px;padding:26px 32px;
+  margin:24px 0;max-width:800px;display:flex;flex-direction:column;gap:10px
+}
+body.staff .t-card h3 { font-size:24px }
+body.staff .t-note,body.staff .t-form label { font-size:16px;line-height:1.55;color:var(--quiet) }
+body.staff .t-form { display:flex;flex-direction:column;gap:17px;margin-top:8px }
+body.staff .t-form label { display:flex;flex-direction:column;gap:6px;font-weight:680;color:var(--ink);min-width:0 }
+body.staff .t-form input { max-width:100% }
+body.staff .t-form label.t-check { flex-direction:row;align-items:center;gap:10px;min-height:44px;cursor:pointer }
+body.staff .t-check input { width:22px;height:22px;accent-color:var(--blue);flex-shrink:0 }
+body.staff .day-chips { display:flex;gap:8px;margin-top:8px;flex-wrap:wrap }
+body.staff .day-chips .chip { min-width:48px;border:1px solid #acbccc }
+body.staff .day-chips .sel { background:var(--blue);color:white;border-color:var(--blue) }
+body.staff .t-row3 { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px }
+body.staff .t-btnrow { flex-wrap:wrap;gap:10px 18px }
+body.staff .t-hr { border:none;border-top:1px solid var(--line);margin:0 }
+body.staff .t-btnrow button { font-size:18px;min-height:48px;padding:11px 20px;border-radius:10px }
+body.staff #btn-send-grownd { color:var(--blue);border:1px solid var(--blue);background:var(--wash) }
+body.staff #gr-issues:not(:empty) { padding:12px 18px;background:#fff2ce;color:#70400d;border-radius:10px }
+body.staff #gr-issues button { background:white;border:1px solid #b89d64;margin:3px;font-size:16px }
+body.staff .td-box-wrap { width:min(940px,100%);overflow:hidden;padding:22px 28px }
+body.staff .td-head { justify-content:space-between }
+body.staff .td-head button { flex:none }
+body.staff .td-manage { flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px }
+body.staff .td-manage b { margin-right:auto;font-size:16px }
+body.staff .td-manage button { font-size:16px }
+body.staff #td-body { overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-height:0;padding:0 10px 5px 0 }
+body.staff .detail-status { justify-content:space-between;flex-wrap:wrap }
+body.staff .detail-status span { color:var(--blue);font-weight:630;font-size:17px }
+body.staff .td-cards,body.staff .td-detail { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-block:12px }
+body.staff .td-card,body.staff .td-box { background:#f0f4f9;border-radius:12px;padding:12px 15px }
+body.staff .td-card .k,body.staff .td-card .s,body.staff .td-h .dim { color:var(--quiet);font-size:15px;font-weight:550 }
+body.staff .td-card .v { font-size:21px;font-weight:760;margin-block:3px }
+body.staff .td-h { font-size:19px;font-weight:730;margin:22px 0 10px }
+body.staff .td-detail { grid-template-columns:repeat(3,minmax(0,1fr)) }
+body.staff .td-box h5 { font-size:17px;font-weight:710;margin:0 0 7px }
+body.staff .td-box .dim,body.staff .td-did li span { color:var(--quiet);font-size:15px }
+body.staff .td-did { list-style:none;display:grid;gap:6px }
+body.staff .td-did li { display:flex;justify-content:space-between;gap:7px;font-size:16px }
+body.staff .t-table { border-collapse:collapse;width:100%;font-size:16px }
+body.staff .t-table th,body.staff .t-table td { padding:10px 13px;text-align:left;border-bottom:1px solid var(--line) }
+body.staff .t-table th { background:#f0f4f9;color:var(--quiet) }
+body.staff .bars { padding-top:8px;height:160px;overflow-x:auto }
+body.staff .bars .bar { min-width:40px }
+body.staff .bars .bar .bv,body.staff .bars .bar .bd { color:var(--ink);font-size:14px }
+body.staff .bars .bar .bcol i { background:var(--blue) }
+body.staff .board,body.staff .veil { overflow:auto;align-content:safe center }
+body.staff .board-body { max-width:100% }
+body.staff .board .primary:focus-visible { outline-color:#ffda72 }
+body.staff .board-prompt span { max-width:100%;white-space:normal }
+body.staff .board-head .board-controls .outline-light { min-height:48px }
+body.staff .board-head select { padding:6px 12px }
+body.staff .board-foot>div:not(:first-child) { flex-shrink:0 }
+body.staff .cover .soft { border-radius:9px }
+@media(hover:hover) {
+  body.staff #stu-table tbody tr:hover { background:#eff5fe }
+  body.staff .row-name:hover { color:var(--blue);text-decoration:underline }
+  body.staff a.soft:hover,body.staff .setting:hover { background:var(--wash) }
+}
+@media(min-width:681px){
+  body.staff #stu-table thead th:nth-child(2) { width:16% }
+  body.staff #stu-table thead th:nth-child(3),body.staff #stu-table thead th:nth-child(4) { width:13% }
+}
+@media(max-width:1080px){
+  body.staff .teacher-head .actions { gap:8px }
+  body.staff .teacher-head .actions .soft { padding:9px 12px;font-size:17px }
+  body.staff #class-select { max-width:232px;font-size:16px }
+  body.staff .teacher-head h1 { font-size:33px }
+  body.staff .teacher-opts { gap:3px 8px }
+  body.staff .teacher-opts .setting { padding:6px 8px }
+  body.staff .teacher-opts .setting svg { display:none }
+}
+@media(max-width:920px){
+  body.staff .login-area { grid-template-columns:minmax(0,1fr);text-align:center;align-content:center;gap:6vh;padding:50px 0;min-height:0 }
+  body.staff .login-area .eyebrow { justify-content:center }
+  body.staff .login-area p { margin-inline:auto;max-width:500px }
+  body.staff #login-keys { max-width:660px;justify-self:center;width:100% }
+  body.staff .teacher-head { flex-wrap:wrap;gap:12px }
+  body.staff .teacher-head .actions { justify-content:flex-start }
+  body.staff .teacher-head .primary { padding:10px 14px }
+  body.staff #stu-table thead th:last-child { width:60px }
+  body.staff .td-detail { grid-template-columns:1fr }
+}
+@media(max-width:680px){
+  body.staff .login-area h1 { font-size:34px }
+  body.staff .login-area p { font-size:17px;margin-bottom:22px }
+  body.staff .login-area button { font-size:17px }
+  body.staff .mast .headerbar { display:flex;height:65px;gap:6px }
+  body.staff .mast a { font-size:16px }
+  body.staff .mast a.brand { font-size:19px;gap:8px }
+  body.staff .mast a.brand img { width:28px }
+  body.staff #class-select { width:100%;max-width:none }
+  body.staff .teacher-head .actions { display:grid;grid-template-columns:auto 1fr }
+  body.staff .teacher-head #class-select { grid-column:1/-1 }
+  body.staff .teacher-head .actions .soft { font-size:16px }
+  body.staff .teacher-opts { display:flex;justify-content:flex-start;gap:3px 6px }
+  body.staff .teacher-opts .setting { padding:6px 7px;flex-wrap:wrap;gap:6px }
+  body.staff .date-tools { margin-left:0 }
+  body.staff #stu-table thead th { position:static }
+  body.staff .teacher-admin .manage-group { gap:4px 12px }
+  body.staff #me-email { font-size:14px }
+  body.staff .t-card { padding:18px }
+  body.staff .t-row3 { grid-template-columns:minmax(0,1fr);gap:14px }
+  body.staff .t-form .t-check span { display:none }
+  body.staff .td-box-wrap { padding:14px }
+  body.staff #td-body { padding-right:3px }
+  body.staff .modal .td-head h3 { font-size:19px }
+  body.staff .td-cards { grid-template-columns:1fr 1fr }
+  body.staff .td-card { padding:9px }
+  body.staff .td-card .v { font-size:18px }
+  body.staff .td-manage b { width:100% }
+  body.staff .td-manage button { padding-inline:12px }
+  body.staff .t-table { font-size:14px }
+  body.staff .t-table th,body.staff .t-table td { padding:5px 4px }
+  body.staff .board-body h1 { white-space:normal;word-break:keep-all }
+  body.staff .board-head .board-controls { flex-wrap:wrap }
+  body.staff .board-foot strong { font-size:21px }
+  body.staff .board-prompt span { font-size:clamp(20px,6vw,28px) }
+}
 
-body.teacher { overflow: auto; }
-
-/* ---------- 로그인 ---------- */
-.t-login-wrap {
-  flex: 1; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 18px; padding: 24px;
-  text-align: center;
-}
-.t-login-wrap h1 { font-size: 40px; font-weight: 900; letter-spacing: -0.03em; }
-.t-sub { color: var(--dim); font-size: 17px; line-height: 1.6; }
-.btn.big { font-size: 19px; padding: 14px 28px; border-radius: 12px; }
-.t-note { color: var(--dim2); font-size: 13px; line-height: 1.5; }
-.t-me { color: var(--dim); font-size: 13px; }
-
-/* ---------- 본문 ---------- */
-.t-body {
-  flex: 1; display: flex; flex-direction: column; gap: 14px;
-  padding: 18px 28px 24px; min-height: 0;
-  max-width: 1280px; width: 100%; margin: 0 auto;
+body.staff .modal #td-body { flex:1 1 auto }
+body.staff .modal .td-box-wrap { padding:22px 26px }
+body.staff .date-tools { margin-left:auto }
+@media(max-width:680px) {
+  body.staff .modal .td-box-wrap { padding:15px }
+  body.staff .date-tools { margin-left:0 }
 }
 
-.t-select {
-  background: var(--panel); color: var(--text);
-  border: 1px solid var(--line); border-radius: 10px;
-  padding: 8px 12px; font-size: 15px; font-weight: 700; outline: none;
-}
-
-/* 학급코드 */
-.t-codebar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.t-codebox {
-  display: flex; align-items: center; gap: 12px;
-  background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; padding: 12px 18px;
-}
-.t-codebox .lb { color: var(--dim); font-size: 14px; font-weight: 700; }
-.t-codebox b { font-size: 34px; font-weight: 900; letter-spacing: 0.14em; color: var(--accent); }
-.t-codehint { color: var(--dim2); font-size: 13px; }
-
-/* 탭 */
-.t-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--line); }
-.t-tab {
-  padding: 10px 18px; font-size: 16px; font-weight: 800; color: var(--dim);
-  border-bottom: 3px solid transparent; margin-bottom: -1px;
-}
-.t-tab.on { color: var(--text); border-bottom-color: var(--accent); }
-.t-pane { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 12px; }
-.t-pane.on { display: flex; }
-
-/* 학생 표 */
-.t-toolbar { display: flex; align-items: center; gap: 10px; }
-.t-toolbar input[type="date"] {
-  background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
-  padding: 6px 10px; color: var(--text); font-size: 15px; outline: none;
-  color-scheme: dark;
-}
-.t-toolbar input[type="date"]:focus { border-color: var(--accent-d); }
-.t-tablewrap {
-  flex: 1; min-height: 0; overflow: auto;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-}
-.t-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-.t-table th {
-  position: sticky; top: 0; background: var(--panel2);
-  color: var(--dim); font-size: 13px; font-weight: 800;
-  text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line);
-}
-.t-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); }
-.t-table tr:last-child td { border-bottom: none; }
-.t-table .num { font-variant-numeric: tabular-nums; }
-.t-table .goal-ok { color: var(--ok); font-weight: 900; font-size: 17px; }
-.t-table .goal-no { color: var(--dim2); }
-.t-table .goal-no.why { cursor: help; border-bottom: 1px dotted var(--dim2); }
-.t-table tr.clickable { cursor: pointer; }
-.t-table tr.clickable:hover td { background: rgba(255, 255, 255, .03); }
-
-/* ---------- 게임 설정 ---------- */
-.day-chips { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.day-chips .chip { min-width: 44px; }
-.t-check { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.t-check input { width: 18px; height: 18px; accent-color: var(--accent); }
-
-/* ---------- 학생 상세 모달 ---------- */
-.td-box-wrap { width: min(880px, 96vw); }
-.td-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.td-head h3 { margin: 0; }
-.td-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.td-card {
-  background: var(--panel2, rgba(255,255,255,.03)); border: 1px solid var(--line);
-  border-radius: 12px; padding: 10px 14px;
-}
-.td-card .k { font-size: 12px; color: var(--dim); font-weight: 700; }
-.td-card .v { font-size: 22px; font-weight: 900; margin-top: 2px; }
-.td-card .s { font-size: 11px; color: var(--dim2); }
-.td-h { font-size: 14px; font-weight: 900; color: var(--dim); margin: 8px 0 2px; }
-.td-detail { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.td-box {
-  background: var(--panel2, rgba(255,255,255,.03)); border: 1px solid var(--line);
-  border-radius: 12px; padding: 10px 14px;
-}
-.td-box h5 { font-size: 12px; color: var(--dim); font-weight: 800; margin: 0 0 8px; }
-.td-box .dim { color: var(--dim2); font-size: 13px; }
-.td-did { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.td-did li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-.td-did li span { color: var(--dim); }
-.t-table .gr-sent {
-  font-size: 11px; font-weight: 700; color: var(--ok);
-  border: 1px solid var(--ok); border-radius: 8px; padding: 1px 6px;
-  vertical-align: 1px;
-}
-.t-table .rowbtns { display: flex; gap: 6px; justify-content: flex-end; }
-.t-empty { text-align: center; color: var(--dim2); padding: 40px 0; display: none; }
-
-/* 카드 폼 */
-.t-card {
-  background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; padding: 22px; max-width: 640px;
-  display: flex; flex-direction: column; gap: 10px;
-}
-.t-card h3 { font-size: 20px; font-weight: 900; }
-.t-form { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
-.t-form label {
-  display: flex; flex-direction: column; gap: 6px;
-  color: var(--dim); font-size: 13px; font-weight: 700;
-}
-.t-form input {
-  background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
-  padding: 10px 12px; color: var(--text); font-size: 16px; outline: none;
-}
-.t-form input:focus { border-color: var(--accent-d); }
-.t-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-.t-btnrow { display: flex; align-items: center; gap: 12px; }
-.t-hr { border: none; border-top: 1px solid var(--line); margin: 6px 0; }
-
-@media (max-width: 800px) {
-  .t-row3 { grid-template-columns: 1fr; }
-  .t-codebox b { font-size: 26px; }
-}
+body.staff .link { min-width:44px }
+body.staff .td-box-wrap #td-body:focus-visible { outline-offset:-3px }
+body.staff .t-check input { margin:0 3px }
+body.staff #td-body .vg-rep-ch.lock { opacity:1 }
