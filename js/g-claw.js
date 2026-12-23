@@ -9,7 +9,7 @@
      5. 1·2·3단계 5초, 4·5·6단계 7초, 7단계 8초              → LIMIT
      6. 제시간에 못 쓰면 인형뽑기가 인형을 떨어뜨린다          → SEQ_MISS
      7. 낱말은 단계에 맞게 낸다                                → DATA.WORD_UPTO[n]
-     8. 인형은 동물 인형·자연 인형                             → DOLL_SVG (7종)
+     8. 인형은 동물 인형·자연 인형                             → student-art.js capsule (7종)
      9. 하트 인형 — 제시간에 맞히면 목숨 +1(최대 3),
         놓치면 평소처럼 목숨 -1  (원문 글씨가 겹쳐 이렇게 정함)
      · 포인트는 10점씩                                        → POINT
@@ -56,57 +56,6 @@
   var CHUTE_X = 9;                             // 뽑은 인형을 떨어뜨리는 구멍 (유리창 왼쪽 아래)
 
   /* ---------- 인형 7종 — 기획서 4쪽(디자인 2) 그림 그대로 손그림처럼 ---------- */
-  var DOLL_SVG = {
-    cat:
-      '<path d="M25 45 L29 17 L47 32"/>' +
-      '<path d="M75 45 L71 17 L53 32"/>' +
-      '<path d="M50 29 C31 29 19 43 19 58 C19 74 33 85 50 85 C67 85 81 74 81 58 C81 43 69 29 50 29 Z"/>' +
-      '<path d="M42 34 L42 47 M50 31 L50 47 M58 34 L58 47"/>' +
-      '<path d="M46 65 L50 69 L54 65 Z"/>' +
-      '<path d="M50 69 C47 75 42 76 39 71 M50 69 C53 75 58 76 61 71"/>' +
-      '<ellipse class="ey" cx="35" cy="58" rx="2.6" ry="4.2"/>' +
-      '<ellipse class="ey" cx="65" cy="58" rx="2.6" ry="4.2"/>',
-    dog:
-      '<path d="M50 28 C32 28 21 42 21 57 C21 74 34 85 50 85 C66 85 79 74 79 57 C79 42 68 28 50 28 Z"/>' +
-      '<path d="M24 40 C11 43 7 60 13 73 C17 82 27 80 27 70"/>' +
-      '<path d="M76 40 C89 43 93 60 87 73 C83 82 73 80 73 70"/>' +
-      '<path d="M44 66 C46 73 54 73 56 66 C53 63 47 63 44 66 Z"/>' +
-      '<ellipse class="ey" cx="38" cy="55" rx="2.8" ry="4.4"/>' +
-      '<ellipse class="ey" cx="62" cy="55" rx="2.8" ry="4.4"/>',
-    rabbit:
-      '<path d="M37 41 C30 25 30 10 38 8 C46 6 46 25 44 41"/>' +
-      '<path d="M63 41 C70 25 70 10 62 8 C54 6 54 25 56 41"/>' +
-      '<path d="M50 34 C33 34 23 46 23 60 C23 76 35 86 50 86 C65 86 77 76 77 60 C77 46 67 34 50 34 Z"/>' +
-      '<path d="M46 68 L50 72 L54 68 Z"/>' +
-      '<path d="M50 72 C47 78 42 79 39 74 M50 72 C53 78 58 79 61 74"/>' +
-      '<ellipse class="ey" cx="39" cy="59" rx="2.6" ry="4.2"/>' +
-      '<ellipse class="ey" cx="61" cy="59" rx="2.6" ry="4.2"/>',
-    fish:
-      '<path d="M16 52 C29 33 62 31 79 51 C62 71 29 71 16 52 Z"/>' +
-      '<path d="M79 51 L94 37 L94 66 Z"/>' +
-      '<path d="M53 40 L64 51 L53 62"/>' +
-      '<path d="M56 46 L62 51 M55 55 L61 53"/>' +
-      '<ellipse class="ey" cx="32" cy="50" rx="2.6" ry="4"/>',
-    star:
-      '<path d="M50 9 L61 39 L93 41 L68 60 L77 91 L50 73 L23 91 L32 60 L7 41 L39 39 Z"/>' +
-      '<path d="M44 63 C47 68 53 68 56 63"/>' +
-      '<ellipse class="ey" cx="42" cy="52" rx="2.7" ry="4.4"/>' +
-      '<ellipse class="ey" cx="58" cy="52" rx="2.7" ry="4.4"/>',
-    clover:
-      '<g transform="translate(48,46)">' +
-      '<path d="M0 0 C-7 -23 -33 -21 -29 -5 C-26 7 -10 10 0 0 Z"/>' +
-      '<path d="M0 0 C-7 -23 -33 -21 -29 -5 C-26 7 -10 10 0 0 Z" transform="rotate(90)"/>' +
-      '<path d="M0 0 C-7 -23 -33 -21 -29 -5 C-26 7 -10 10 0 0 Z" transform="rotate(180)"/>' +
-      '<path d="M0 0 C-7 -23 -33 -21 -29 -5 C-26 7 -10 10 0 0 Z" transform="rotate(270)"/>' +
-      '</g>' +
-      '<path d="M54 56 C64 70 68 80 65 92"/>',
-    heart:
-      '<path d="M50 86 C18 66 12 41 27 30 C38 22 47 29 50 36 C53 29 62 22 73 30 C88 41 82 66 50 86 Z"/>' +
-      '<path d="M44 60 C48 65 54 64 57 59"/>' +
-      '<ellipse class="ey" cx="41" cy="47" rx="2.6" ry="4.4" transform="rotate(-12 41 47)"/>' +
-      '<ellipse class="ey" cx="60" cy="50" rx="2.6" ry="4.4" transform="rotate(-12 60 50)"/>'
-  };
-  /* 인형 몸 색 — 색연필 느낌의 파스텔 단색(광택 그라데이션은 걷어냈다) */
   var DOLL_COLOR = {
     cat: '#ffdca4', dog: '#ffcdae', rabbit: '#ffd8ea', fish: '#b8e4f7',
     star: '#ffe488', clover: '#c8eeba', heart: '#ffc0cc'
@@ -117,15 +66,8 @@
     star: '별', clover: '클로버', heart: '하트'
   };
 
-  /** 인형 그림 한 장. 6종+하트가 한 세트로 보이게 여기 한 곳에서만 만든다.
-      외곽선 #2b241d · 두께는 viewBox 높이의 2.4% · 채움은 단색 평면.
-      얼굴은 0.74 로 줄여 그리니 선 두께를 2.4/0.74=3.24 로 올려 놓았다 (CSS). */
   function dollSvg(kind) {
-    return '<svg class="dsvg" viewBox="0 0 100 100" aria-hidden="true" ' +
-      'style="--c1:' + DOLL_COLOR[kind] + '">' +
-      '<circle class="bd" cx="50" cy="50" r="46.8"/>' +
-      '<g class="fc" transform="translate(13,8) scale(.74)">' + DOLL_SVG[kind] + '</g>' +
-      '</svg>';
+    return STUDENT_ART.svg(STUDENT_ART.capsule(kind, DOLL_COLOR[kind]), '-51 -51 102 102', 'dsvg');
   }
 
   /* 빨간 하트 3개 (기획서 오른쪽 위) */
@@ -152,19 +94,11 @@
     var chips = '';
     var all = KINDS.concat(['heart']);
     for (var i = 0; i < all.length; i++) chips += '<span class="claw-chip">' + dollSvg(all[i]) + '</span>';
-    return '<div class="claw-introbg"></div>' +
-      '<div class="gintro-box claw-introbox">' +
-      '  <p class="gintro-by">학생이 만든 게임 · 기획 삼색 볼펜</p>' +
-      '  <h2>낱말 뽑기</h2>' +
-      '  <p class="gintro-desc">인형뽑기 기계예요. 유리창 안 인형에 적힌 낱말을<br>' +
-      '     <b>제한시간 안에</b> 치면 집게가 인형을 뽑아 줍니다. 인형 하나에 <b>' + POINT + '점!</b><br>' +
-      '     시계는 <b>첫 글자를 칠 때부터</b> 갑니다 — 자판을 찾는 동안은 안 가요.</p>' +
-      '  <div class="claw-chiprow">' + chips + '</div>' +
-      '  <p class="gintro-hint">못 치면 인형을 떨어뜨리고 하트가 하나 깨져요 · 하트 3개 · 모두 ' + TOTAL + '문제<br>' +
-      '     1~3단계 5초 · 4~6단계 7초 · 7단계 8초 · 빨리 칠수록 빠르기 점수가 더 붙어요<br>' +
-      '     하트 인형을 맞히면 하트가 하나 살아나요</p>' +
-      '  <p class="gintro-go">엔터를 누르면 시작해요</p>' +
-      '</div>';
+    return STUDENT_STAGE.intro('claw', [
+      '집게가 가리키는 인형의 <b>낱말</b>을 쳐요. 첫 글자를 치면 시간이 흘러요.',
+      '뽑으면 <b>' + POINT + '점</b>을 받아요. 놓치면 하트가 하나 줄고 하트 인형을 뽑으면 하나 늘어요.',
+      '<b>' + TOTAL + '문제</b>에 도전해요. 1~3단계는 5초, 4~6단계는 7초, 마지막은 8초예요.'
+    ], {sample: '<div class="claw-chiprow">' + chips + '</div>'});
   }
 
   /* =========================================================
@@ -188,8 +122,8 @@
       '    <div class="claw-gain" id="claw-gain"><span class="g1"></span><span class="g2"></span></div>' +
       '  </div>' +
       '  <div class="claw-glass">' +
-      '    <div class="claw-rail"></div>' +
-      '    <div class="claw-aim" id="claw-aim"><span>제시문</span><i></i></div>' +
+      '    <div class="claw-sky">' + STUDENT_STAGE.toySky() + '</div><div class="claw-rail"></div>' +
+      '    <div class="claw-aim" id="claw-aim"><span>이 인형</span><i></i></div>' +
       '    <div class="claw-crane" id="claw-crane">' +
       '      <div class="claw-cart"></div>' +
       '      <div class="claw-cord"></div>' + HOOK_SVG +
@@ -208,7 +142,7 @@
       '</div>' +
       '<div class="claw-side">' +
       '  <div class="claw-hud">' +
-      '    <span class="claw-ptbox" id="claw-pt">0</span><span class="claw-ptlb">point</span>' +
+      '    <span class="claw-ptbox" id="claw-pt">0</span><span class="claw-ptlb">점</span>' +
       '    <span class="claw-hearts" id="claw-hearts"></span>' +
       '  </div>' +
       '  <div class="claw-info">' +
@@ -219,14 +153,7 @@
       '    <div class="claw-shelfhd">뽑은 인형 <b id="claw-got">0</b>개</div>' +
       '    <div class="claw-shelf" id="claw-shelf"></div>' +
       '  </div>' +
-      '  <div class="claw-rules">' +
-      '    <b>규칙 · 삼색 볼펜</b>' +
-      '    <p>제시문 낱말을 제한시간 안에 치면 인형이 뽑혀요 (+' + POINT + '점)</p>' +
-      '    <p>시계는 첫 글자를 칠 때부터 가요 — 빨리 칠수록 점수가 더 붙어요</p>' +
-      '    <p>못 치면 인형을 떨어뜨리고 하트가 하나 깨져요</p>' +
-      '    <p>한 단계에 3문제씩 7단계 — 모두 ' + TOTAL + '문제</p>' +
-      '    <p>하트 인형을 제시간에 맞히면 하트가 하나 살아나요</p>' +
-      '  </div>' +
+      '  <div class="claw-bonus">' + dollSvg('heart') + '<span>하트 인형을 뽑으면<br><b>하트가 하나 늘어요.</b></span></div>' +
       '</div>';
     st.appendChild(room);
 
@@ -401,6 +328,7 @@
       }
     }
     A.el('claw-qn').textContent = (C.done + 1);
+    A.el('claw-shelfbox').style.setProperty('--questions', (C.done / TOTAL * 100) + '%');
     A.progress(C.done / TOTAL);
 
     // 제시문이 될 인형 하나를 고른다 — 지난번과 다른 자리로
@@ -645,9 +573,7 @@
 
   function finish(win) {
     A.progress(C.done / TOTAL);
-    var msg = win
-      ? '🧸 ' + TOTAL + '문제 끝! 인형을 ' + C.got + '개 뽑았어요'
-      : '💔 하트가 다 깨졌어요 — 인형 ' + C.got + '개';
+    var msg = win ? '인형을 ' + C.got + '개 뽑았어요!' : '하트가 다 떨어졌어요 · 인형 ' + C.got + '개';
     A.gameOver(msg, win);
   }
 

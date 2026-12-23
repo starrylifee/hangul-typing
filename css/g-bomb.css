@@ -4,19 +4,18 @@
    격자의 검은 선과 크림색 칸은 아이 그림 그대로 지킨다. */
 
 .bomb-wrap {
-  /* --bsz 는 js 가 게임판(#stage) 높이를 재서 px 로 다시 넣는다.
-     아래 값은 js 가 재기 전 한 프레임 동안만 쓰는 예비값이다.
-     ("⌨️ 자판" 을 켜면 게임판이 낮아지는데, vh 로만 잡으면 격자가 잘렸다) */
-  --bsz: min(52vh, 40vw);
-  --n: 3;
-  --cell: calc(var(--bsz) / var(--n));
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; align-items: center;
-  padding: clamp(4px, 1vh, 12px) 12px clamp(4px, .8vh, 10px);
-  background: radial-gradient(120% 90% at 50% 0%, #1b2233 0%, #0b0f17 70%);
+  --n:3;position:absolute;inset:0;display:grid;align-items:stretch;justify-content:center;
+  grid-template-columns:minmax(0,min(61cqw,145cqh)) minmax(0,min(29cqw,80cqh));
+  gap:min(3cqw,7cqh);padding:4.2cqh 3cqw;color:#20283c;
+  background:radial-gradient(circle,#e9ab38 1.25px,transparent 1.5px) 0 0/17px 17px,#ffd863
 }
+.bomb-wrap::before,.bomb-wrap::after {
+  content:'';position:absolute;height:2cqh;left:0;right:0;
+  background:repeating-linear-gradient(125deg,#273341 0 13px,transparent 13px 27px)
+}
+.bomb-wrap::before { top:0 }
+.bomb-wrap::after { bottom:0 }
 
-/* ---------- 그림 (js 의 SVG) ---------- */
 .bsvg { display: block; overflow: visible; }
 .bsvg path, .bsvg circle, .bsvg rect, .bsvg ellipse {
   stroke: #2b241d; stroke-width: 2.4;
@@ -45,61 +44,43 @@
 .gcheer .ic .bsvg { width: 1em; height: 1em; }
 
 /* ---------- 위쪽 표시줄 — 단계 / 남은 시간 / 친 개수 / 숨은 폭탄 ---------- */
+.bomb-side {
+  grid-column:2;grid-row:1;min-height:0;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;gap:clamp(9px,3.8cqh,34px)
+}
+.bomb-host { flex:1;min-height:0;max-height:36cqh;display:flex;align-items:center;justify-content:center }
+.bomb-mascot { display:block;height:100%;width:auto;filter:drop-shadow(0 .9cqh 0 #7c4b2755) }
 .bomb-hud {
-  display: flex; align-items: stretch; gap: clamp(8px, 1.6vw, 20px);
-  flex: 0 0 auto;
+  width:100%;display:grid;grid-template-columns:1fr 1fr;gap:1.3cqh;padding:min(1.35cqw,2.65cqh);
+  background:#20324c;border-radius:clamp(14px,3.8cqh,27px);box-shadow:0 1cqh #101e37;color:#fff
 }
 .bomb-h {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-width: clamp(92px, 11vw, 160px);
-  padding: clamp(2px, .5vh, 6px) clamp(10px, 1.4vw, 20px);
-  border: 2px solid #2f3a4d;
-  border-radius: 12px; background: rgba(16, 22, 34, .92);
+  display:grid;place-items:center;gap:.4cqh;background:#13243a;border-radius:clamp(8px,2cqh,17px);
+  padding:1.45cqh 0;min-width:0
 }
-.bomb-h .k {
-  font-size: clamp(10px, 1.5vh, 14px); font-weight: 700; color: #93a2ba;
-  letter-spacing: .5px;
-}
-/* 표시줄 숫자는 격자의 낱말보다 작아야 한다 — 낱말이 이 화면의 가장 큰 글자다 */
-.bomb-h .v {
-  font-size: max(15px, min(clamp(18px, 3vh, 30px), calc(var(--cell) * .19)));
-  font-weight: 900; color: #eaf1ff; line-height: 1.15;
-  display: flex; align-items: center; gap: .3em;
-}
-.bomb-h.step .v { color: #ffd977; }
-.bomb-h.goal .v i { font-style: normal; }
-.bomb-h.goal .v i:first-child { color: #6ee7a0; }
-.bomb-h.mine .v { color: #ff9aad; }
-.bomb-h.mine .v i { font-style: normal; }
-.bomb-h.mine .hico { display: block; width: 1.15em; height: 1.15em; }
-.bomb-h.mine .hico .bsvg { width: 100%; height: 100%; }
-.bomb-h.time .v { font-variant-numeric: tabular-nums; }
-.bomb-h.time.low {
-  border-color: #e2504f; background: rgba(58, 16, 22, .95);
-  animation: bombLow 1s infinite ease-in-out;
-}
-.bomb-h.time.low .v { color: #ff8a8a; }
-@keyframes bombLow { 50% { box-shadow: 0 0 0 4px rgba(226, 80, 79, .22); } }
+.bomb-h .k { font-size:clamp(14px,min(1.5cqw,3.35cqh),24px);font-weight:620;line-height:1.25;color:#c7d9ee }
+.bomb-h .v { font-size:clamp(18px,min(3cqw,6.5cqh),53px);font-weight:815;display:flex;align-items:center;gap:.2em;line-height:1.1 }
+.bomb-h.step .v { color:#ffdc59 }
+.bomb-h i { font-style:normal }
+#bomb-hit { color:#75ecb4 }
+.bomb-h.mine .v { color:#ffa995 }
+.bomb-h .hico { height:1em;width:1em;background:#ffe69a;border-radius:50% }
+.bomb-h .hico .bsvg { width:100%;height:100% }
+.bomb-h.time.low { background:#a62328 }
+.bomb-h.time.low .k { color:#ffe0d3 }
 
-/* ---------- 격자 — 기획서 그림처럼 굵은 검은 선의 표 ---------- */
-.bomb-boardbox {
-  position: relative;
-  flex: 1 1 auto; min-height: 0;
-  display: flex; align-items: center; justify-content: center;
-  width: 100%;
-  margin-top: clamp(3px, .8vh, 10px);
+.bomb-boardbox { container:bomb-grid / size;grid-area:1 / 1;display:grid;place-items:center;min-width:0;min-height:0 }
+.bomb-boardin {
+  position:relative;width:100%;height:min(98cqh,110cqw);
+  --cell:calc(min(97cqw,136cqh) / var(--n));
+  --ink:#202a41;--edge:clamp(2px,.58cqh,4px)
 }
-.bomb-boardin { position: relative; max-width: 100%; max-height: 100%; }
 .bomb-board {
-  width: var(--bsz); height: var(--bsz);
-  max-width: 100%; max-height: 100%;
-  display: grid;
-  grid-template-columns: repeat(var(--n), 1fr);
-  grid-template-rows: repeat(var(--n), 1fr);
-  background: #faf6ea;
-  border: 5px solid #16181c;
-  box-shadow: 0 18px 46px -14px #000;
-  transition: opacity .3s;
+  width:100%;height:100%;display:grid;
+  grid-template-columns:repeat(var(--n),minmax(0,1fr));
+  grid-template-rows:repeat(var(--n),minmax(0,1fr));gap:var(--edge);
+  border:calc(var(--edge) * 1.7) solid var(--ink);border-radius:clamp(10px,3cqh,22px);
+  background:var(--ink);overflow:hidden;box-shadow:0 1cqh var(--ink);transition:opacity .2s
 }
 .bomb-board.done { opacity: .5; filter: grayscale(.45); }
 .bomb-board.shake { animation: bombShake .45s cubic-bezier(.36,.07,.19,.97); }
@@ -117,30 +98,21 @@
 }
 
 .bomb-cell {
-  position: relative;
-  border: 3px solid #16181c;
-  margin: -1.5px;                 /* 선이 겹쳐 한 줄로 보이게 */
-  display: flex; align-items: center; justify-content: center;
-  padding: 4px;
-  overflow: hidden;
-  background: #faf6ea;
-  transition: background .18s;
+  position:relative;display:grid;place-items:center;overflow:hidden;
+  background:#fffaf0;box-shadow:inset 0 -.9cqh #e9dfcc;transition:background .14s
 }
 .bomb-cell .bw {
-  color: #14161a; font-weight: 800; line-height: 1.14;
-  text-align: center; overflow-wrap: anywhere; text-wrap: balance;
-  font-size: calc(var(--cell) * .30);
+  color:#212b3c;font-weight:800;line-height:1.18;text-align:center;
+  overflow-wrap:anywhere;word-break:normal;text-wrap:balance;letter-spacing:-.035em;
+  font-size:min(10.3cqh,calc(var(--cell)*.29));max-width:95%
 }
-.bomb-cell .bw.n1, .bomb-cell .bw.n2 { font-size: calc(var(--cell) * .32); }
-.bomb-cell .bw.n3 { font-size: calc(var(--cell) * .26); }
-.bomb-cell .bw.n4 { font-size: calc(var(--cell) * .21); }
-.bomb-cell .bw.n5 { font-size: calc(var(--cell) * .205); }
-.bomb-cell .bw.n6 { font-size: calc(var(--cell) * .195); }
-/* 이미 친 글자 — 여섯 게임이 같은 초록을 쓴다 */
-.bomb-cell .bw .hit { color: #0e9c78; }
-
-.bomb-cell.lock { background: #fff3bf; }
-.bomb-cell.lock .bw { color: #4a3b00; }
+.bomb-cell .bw.n3 { font-size:min(9cqh,calc(var(--cell)*.255)) }
+.bomb-cell .bw.n4 { font-size:min(8cqh,calc(var(--cell)*.225)) }
+.bomb-cell .bw.n5 { font-size:min(7.2cqh,max(15px,calc(var(--cell)*.187))) }
+.bomb-cell .bw.n6 { font-size:min(6.6cqh,max(15px,calc(var(--cell)*.153))) }
+.bomb-cell .bw .hit { color:#086654;text-decoration:underline;text-underline-offset:.06em }
+.bomb-cell.lock { background:#ffea88;box-shadow:inset 0 0 0 4px #ec9631 }
+.bomb-cell.lock .bw { color:#342815 }
 
 /* ---------- 칸 안에 겹치는 그림 ---------- */
 .bomb-cell .bart { display: none; position: absolute; align-items: center; justify-content: center; }
@@ -245,128 +217,58 @@
 /* ---------- 1단계를 통과하면 모서리에 나타나는 낱말 (기획서 규칙 6) ---------- */
 .bomb-corner { display: none; }
 .bomb-corner.on {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  position: absolute; right: 0; top: 0;
-  /* 위쪽 표시줄을 가리지 않게 판 안쪽으로 조금 내렸다 (설명이 세 줄로 늘었다) */
-  transform: translate(62%, 6%);
-  white-space: nowrap;
-  padding: clamp(7px, 1.2vh, 15px) clamp(14px, 1.8vw, 28px);
-  background: #fff9e2; border: 4px solid #16181c; border-radius: 10px;
-  box-shadow: 0 12px 34px -8px #000, 0 0 0 6px rgba(255, 217, 119, .18);
-  opacity: 1;
-  animation: bombCorner .45s ease-out;
-  z-index: 6;
+  display:flex;flex-direction:column;align-items:center;gap:1.5cqh;position:absolute;right:3%;top:3%;
+  max-width:95%;padding:3.5cqh 4cqw;background:#fffdf4;border:var(--edge) solid #202a41;
+  border-radius:16px;box-shadow:0 1cqh 0 #202a41;color:#202a41;font-size:clamp(14px,min(5cqw,4.5cqh),25px);
+  font-weight:730;text-align:center;animation:bombPop .32s ease;z-index:6
 }
-.bomb-corner .clab {
-  font-size: clamp(12px, 1.9vh, 18px); font-weight: 800; color: #8a5a12;
-}
-.bomb-corner .cw {
-  font-size: clamp(26px, 5.2vh, 54px); font-weight: 900; color: #14161a;
-  line-height: 1.1;
-}
-.bomb-corner .cw .hit { color: #0e9c78; }
-/* 남은 시간 보너스 — 빨리 치면 점수가 된다는 것을 여기서 보여 준다 */
-.bomb-corner .cbonus {
-  margin-top: 2px;
-  font-size: clamp(12px, 1.8vh, 17px); font-weight: 800; color: #2f5d3f;
-  background: #d8f0dd; border: 2px solid #2b241d; border-radius: 999px;
-  padding: 2px 12px;
-}
-.bomb-corner .cbonus b { color: #0e7a4e; }
-@keyframes bombCorner {
-  0% { transform: translate(62%, 6%) scale(.55); }
-  60% { transform: translate(62%, 6%) scale(1.12); }
-  100% { transform: translate(62%, 6%) scale(1); }
-}
-
-/* ---------- 아래 한 줄 설명 — 이 게임의 유일한 실력 요소라 눈에 띄게 ---------- */
+.bomb-corner .cw { font-weight:850;font-size:clamp(25px,min(9cqw,10cqh),65px) }
+.bomb-corner .cw .hit { color:#046b55 }
+.bomb-corner .cbonus { padding:.35em .85em;border-radius:.65em;color:#0f684a;background:#cff5de;font-size:.93em }
 .bomb-tip {
-  flex: 0 0 auto;
-  display: flex; align-items: center; gap: 10px;
-  margin-top: clamp(4px, .9vh, 10px);
-  padding: clamp(3px, .6vh, 7px) clamp(12px, 1.6vw, 22px);
-  border: 2px solid #3b4a63; border-radius: 999px;
-  background: rgba(20, 30, 46, .95);
-  color: #dbe6f5; font-size: clamp(13px, 1.9vh, 19px); font-weight: 700;
-  transition: box-shadow .2s, border-color .2s;
+  display:flex;align-items:center;gap:.7em;background:#fff7d6;border-radius:15px;padding:.68em .88em;
+  line-height:1.42;font-weight:590;font-size:clamp(14px,min(1.55cqw,3.7cqh),26px);color:#4e3719
 }
-.bomb-tip .tt { display: block; }
-.bomb-tip .ti { display: block; width: 1.7em; height: 1.7em; flex: 0 0 auto; }
-.bomb-tip .ti .bsvg { width: 100%; height: 100%; }
-.bomb-tip b { color: #6ee7a0; }
-.bomb-tip.hi {
-  border-color: #3ec8a0; color: #ffffff;
-  box-shadow: 0 0 0 5px rgba(62, 200, 160, .25);
-  animation: bombTipHi .9s 4 ease-in-out;
+.bomb-tip .ti { display:block;flex-shrink:0;width:2em;height:2em }
+.bomb-tip .bsvg { width:100%;height:100% }
+.bomb-tip.hi { background:#d4f7df;color:#104834 }
+.bomb-wrap:has(.fusing) .bomb-tip { background:#98242b;color:#fff }
+.bomb-wrap:has(.fusing) :is(.bomb-tip .ti,.bomb-tip .tt),.bomb-wrap:not(:has(.fusing)) .fuse-tip { display:none }
+.bomb-wrap:has(.fusing) .bomb-mascot { rotate:-8deg }
+.bomb-cell.open { box-shadow:none }
+.bomb-cell.open.c0 .bnum { color:#536f63 }
+.bomb-cell.open.c1 .bnum { color:#086551 }
+.bomb-cell.open.c2 .bnum { color:#905302 }
+.bomb-cell.open.c3 .bnum { color:#a63532 }
+.bomb-cell.fusing,.bomb-cell.fusing.hot { background:#ffc5b4;animation:none;box-shadow:inset 0 0 0 .9cqh #e45844 }
+.bomb-cell.fusing.hot { box-shadow:inset 0 0 0 1cqh #bd2b31 }
+.bomb-cell .bart.flame { height:23%;width:27% }
+.bomb-cell .bfuse { height:10% }
+.bomb-cell.fusing .bw { color:#772023 }
+.bomb-cell.fusing .bw .hit { color:#094d41 }
+@container arena (max-aspect-ratio:7/5) {
+  .bomb-wrap {
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+    gap:1.7cqh;padding:3.2cqh 2.1cqw 4.6cqh
+  }
+  .bomb-host { display:none }
+  .bomb-side { grid-area:1 / 1;gap:1.5cqh }
+  .bomb-boardbox { grid-area:2 / 1 }
+  .bomb-boardin { height:96cqh }
+  .bomb-hud { grid-template-columns:repeat(4,1fr);gap:3px;border-radius:12px;padding:5px;box-shadow:0 3px #142035 }
+  .bomb-h { padding:5px 1px;border-radius:8px }
+  .bomb-h .k { font-size:clamp(12px,3.64cqw,17px) }
+  .bomb-h .v { font-size:clamp(16px,5.4cqw,25px) }
+  .bomb-tip { width:100%;font-size:clamp(13px,4cqw,18px);border-radius:9px;padding:.45em .6em;gap:.44em;justify-content:center }
 }
-@keyframes bombTipHi { 50% { box-shadow: 0 0 0 12px rgba(62, 200, 160, .06); } }
-
-/* =========================================================
-   시작 화면 — 기획서 3쪽 왼쪽 그림 (제목 + 놀이 버튼)
-   ========================================================= */
-.bomb-intro {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(120% 90% at 50% 20%, #232c3f 0%, #080b11 75%);
+@container arena (max-height:365px) {
+  .bomb-tip { font-size:13px;padding:.35em .5em }
+  .bomb-tip .ti { display:none }
+  .bomb-h { padding:2px }
+  .bomb-h .v { font-size:16px }
+  .bomb-h .k { font-size:12px }
+  .bomb-host { max-height:28cqh }
 }
-.bomb-intro-paper {
-  text-align: center;
-  padding: clamp(12px, 2.4vh, 30px) clamp(24px, 4.5vw, 72px);
-  background: #faf6ea;
-  border: 5px solid #16181c;
-  box-shadow: 0 22px 60px -16px #000;
-  max-width: 92%;
-}
-.bomb-title {
-  margin: 0 0 clamp(10px, 1.8vh, 22px);
-  font-size: clamp(34px, 8.4vh, 88px); font-weight: 900; color: #14161a;
-  line-height: 1; letter-spacing: -.02em;
-}
-.bomb-title i { font-style: normal; margin-right: .18em; }
-.bomb-title b { font-weight: 900; }
-.bomb-play {
-  font: inherit; cursor: pointer;
-  font-size: clamp(20px, 3.8vh, 40px); font-weight: 900; color: #14161a;
-  padding: clamp(3px, .7vh, 9px) clamp(26px, 3.6vw, 58px);
-  background: #faf6ea; border: 4px solid #16181c; border-radius: 4px;
-  transform: rotate(-1.2deg);
-  box-shadow: 4px 5px 0 #16181c;
-}
-.bomb-play:hover { background: #ffe9a8; }
-/* 이 게임에 나오는 네 가지를 미리 보여 준다 */
-.bomb-introart {
-  display: flex; justify-content: center; align-items: flex-end;
-  gap: clamp(14px, 3vw, 42px);
-  margin-top: clamp(10px, 2vh, 22px);
-}
-.bomb-introart .bi { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.bomb-introart .bi i {
-  display: block; width: clamp(38px, 7vh, 68px); height: clamp(38px, 7vh, 68px);
-}
-.bomb-introart .bi i .bsvg { width: 100%; height: 100%; }
-.bomb-introart .bi b {
-  font-size: clamp(10px, 1.6vh, 15px); font-weight: 800; color: #3d434e;
-}
-.bomb-intro-by {
-  margin-top: clamp(10px, 1.8vh, 20px);
-  font-size: clamp(11px, 1.7vh, 17px); font-weight: 800; color: #8a5a12;
-}
-.bomb-intro-desc {
-  margin-top: 6px; color: #3d434e; font-weight: 600;
-  font-size: clamp(12px, 1.9vh, 18px); line-height: 1.55;
-}
-.bomb-intro-desc b { color: #14161a; }
-.bomb-intro-go {
-  display: inline-block; margin-top: clamp(8px, 1.5vh, 18px);
-  background: #16181c; color: #faf6ea; font-weight: 900;
-  font-size: clamp(12px, 1.9vh, 18px);
-  padding: 6px 20px; border-radius: 999px;
-  animation: bombGo 1.4s infinite ease-in-out;
-}
-@keyframes bombGo { 50% { transform: scale(1.06); } }
-
-/* 아주 낮은 화면 — 설명 줄을 납작하게 (격자 크기는 js 가 판 높이로 맞춘다) */
-@media (max-height: 640px) {
-  .bomb-tip { font-size: clamp(11px, 1.7vh, 15px); padding: 2px 12px; gap: 7px; }
-  .bomb-introart { gap: clamp(10px, 2vw, 26px); }
+@media(prefers-reduced-motion:reduce) {
+  .bomb-wrap * { transition:none!important;animation:none!important }
 }

@@ -34,14 +34,15 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css?v=18">
 <!-- 학생이 만든 게임 — 게임마다 파일을 따로 둔다 (js/g-*.js 와 짝) -->
-<link rel="stylesheet" href="css/g-claw.css?v=2">
-<link rel="stylesheet" href="css/g-bomb.css?v=2">
-<link rel="stylesheet" href="css/g-zoo.css?v=2">
-<link rel="stylesheet" href="css/g-base.css?v=2">
-<link rel="stylesheet" href="css/g-doble.css?v=2">
-<link rel="stylesheet" href="css/g-gun.css?v=2">
+<link rel="stylesheet" href="css/g-claw.css?v=3">
+<link rel="stylesheet" href="css/g-bomb.css?v=3">
+<link rel="stylesheet" href="css/g-zoo.css?v=3">
+<link rel="stylesheet" href="css/g-base.css?v=3">
+<link rel="stylesheet" href="css/g-doble.css?v=3">
+<link rel="stylesheet" href="css/g-gun.css?v=3">
 <link rel="stylesheet" href="css/renewal.css?v=1">
-<link rel="stylesheet" href="css/games-responsive.css?v=1">
+<link rel="stylesheet" href="css/games-responsive.css?v=2">
+<link rel="stylesheet" href="css/student-arcade.css?v=1">
 </head>
 <body class="student light" data-screen="home">
 <a href="#main" id="skip">본문으로 가기</a>
@@ -288,8 +289,10 @@
       <div class="progress"><i id="g-prog"></i></div>
       <div class="stage" id="stage"><div class="grid-bg"></div></div>
       <div class="gameinput">
+        <span class="arc-hint" hidden></span>
         <input type="text" id="gamein" aria-label="게임 낱말 입력" autocomplete="off" autocorrect="off"
                autocapitalize="off" spellcheck="false" lang="ko" placeholder="낱말을 치고 엔터">
+        <span class="arc-keys" hidden><kbd>Enter</kbd> 입력 완료</span>
       </div>
       <!-- 게임에서도 자판 안내를 볼 수 있다. 아이가 지는 진짜 이유는 시간이 아니라
            "ㅁ이 어디 있지" 라서, 이걸 켜면 수치를 안 건드리고도 게임이 할 만해진다. -->
@@ -426,14 +429,16 @@
 <script src="js/student.js?v=1"></script>
 <script src="js/app.js?v=11"></script>
 <script src="js/guest.js?v=3"></script>
-<script src="js/games.js?v=12"></script>
+<script src="js/student-art.js?v=1"></script>
+<script src="js/student-stage.js?v=1"></script>
+<script src="js/games.js?v=13"></script>
 <!-- 학생이 만든 게임 (게임 하나에 파일 하나). games.js 뒤에 와야 한다 -->
-<script src="js/g-claw.js?v=3"></script>
-<script src="js/g-bomb.js?v=2"></script>
-<script src="js/g-zoo.js?v=3"></script>
-<script src="js/g-base.js?v=2"></script>
-<script src="js/g-doble.js?v=3"></script>
-<script src="js/g-gun.js?v=4"></script>
+<script src="js/g-claw.js?v=5"></script>
+<script src="js/g-bomb.js?v=5"></script>
+<script src="js/g-zoo.js?v=5"></script>
+<script src="js/g-base.js?v=5"></script>
+<script src="js/g-doble.js?v=5"></script>
+<script src="js/g-gun.js?v=5"></script>
 <script src="js/report.js?v=7"></script>
 <script src="js/report-io.js?v=6"></script>
 <script src="js/fb-config.js?v=1"></script>

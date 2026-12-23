@@ -62,7 +62,7 @@
   var TIME_BONUS = 3;
 
   var firstPlay = true;   // 첫 판은 기획서 낱말 그대로, 다시 하면 무작위
-  var fitTimer = null;    // 게임판 높이가 바뀌면(자판 안내 on/off) 격자를 다시 맞춘다
+
 
   /* =========================================================
      그림 — 이 게임의 주인공(폭탄·심지·물방울·폭발)을 직접 그린다.
@@ -115,28 +115,18 @@
     '<circle class="dot" cx="78" cy="78" r="7"/>');
 
   /* 기획서 3쪽 왼쪽 시작 화면 — 제목과 놀이 버튼 */
-  var INTRO =
-    '<div class="bomb-intro">' +
-    '  <div class="bomb-intro-paper">' +
-    '    <h2 class="bomb-title"><i>폭</i><i>탄</i><b>피하기</b></h2>' +
-    '    <button type="button" class="bomb-play">놀이</button>' +
-    '    <div class="bomb-introart">' +
-    '      <span class="bi"><i>' + SVG_BOMB + '</i><b>숨은 폭탄</b></span>' +
-    '      <span class="bi"><i>' + SVG_LIT + '</i><b>심지에 불</b></span>' +
-    '      <span class="bi"><i>' + SVG_DROP + '</i><b>한 번 더 치면 꺼짐</b></span>' +
-    '      <span class="bi"><i>' + SVG_BOOM + '</i><b>늦으면 폭발</b></span>' +
-    '    </div>' +
-    '    <p class="bomb-intro-by">학생이 만든 게임 · 기획 남자팀</p>' +
-    '    <p class="bomb-intro-desc">낱말 9개 가운데 1개가 폭탄이에요. 어디 있는지는 안 보입니다.<br>' +
-    '      폭탄을 피해 7개를 치면 1단계 통과. 2단계는 16개 중 3개, 3단계는 16개 중 5개가 폭탄!<br>' +
-    '      <b>폭탄을 쳐도 바로 안 터져요.</b> 심지가 타는 동안 그 낱말을 한 번 더 치면 꺼집니다.<br>' +
-    '      친 칸에 남는 숫자는 <b>둘레에 숨은 폭탄 수</b>예요. 이걸 보고 안전한 칸을 고르세요.</p>' +
-    '    <p class="bomb-intro-go">놀이를 누르거나 엔터를 치면 시작해요</p>' +
-    '  </div>' +
-    '</div>';
+  function introHtml() {
+    return STUDENT_STAGE.intro('bomb', [
+      '아홉 칸에 폭탄이 하나 숨어 있어요. <b>' + STAGES[0].goal + '칸</b>을 안전하게 열면 다음 단계로 가요.',
+      '열린 칸의 숫자는 <b>주변 여덟 칸에 숨은 폭탄 수</b>예요.',
+      '불이 붙으면 <b>같은 낱말을 한 번 더</b> 쳐서 심지를 꺼요.'
+    ], {button:'놀이'});
+  }
 
   var SHELL =
-    '<div class="bomb-hud">' +
+    '<div class="bomb-side"><div class="bomb-host">' +
+    STUDENT_ART.svg(STUDENT_ART.liveBomb(),'-64 -100 163 161','bomb-mascot') +
+    '</div><div class="bomb-hud">' +
     '  <div class="bomb-h step"><span class="k">단계</span><span class="v" id="bomb-step">1단계</span></div>' +
     '  <div class="bomb-h time"><span class="k">남은 시간</span><span class="v" id="bomb-time">3:00</span></div>' +
     '  <div class="bomb-h goal"><span class="k">친 낱말</span>' +
@@ -144,21 +134,22 @@
     '  <div class="bomb-h mine"><span class="k">숨은 폭탄</span>' +
     '    <span class="v"><span class="hico">' + SVG_BOMB + '</span><i id="bomb-mines">1</i></span></div>' +
     '</div>' +
+    '<div class="bomb-tip" id="bomb-tip">' +
+    '<span class="ti">' + SVG_NUM + '</span>' +
+    '<span class="tt">숫자는 주변의 <b>폭탄 수</b>예요. 0이면 이웃한 칸은 모두 안전해요.</span>' +
+    '<span class="fuse-tip">불붙은 낱말을 <b>한 번 더</b> 쳐요.</span></div></div>' +
     '<div class="bomb-boardbox" id="bomb-boardbox">' +
     '  <div class="bomb-boardin">' +
     '    <div class="bomb-board" id="bomb-board"></div>' +
     '    <div class="bomb-corner" id="bomb-corner"></div>' +
     '  </div>' +
-    '</div>' +
-    '<p class="bomb-tip" id="bomb-tip"><span class="ti">' + SVG_NUM + '</span>' +
-    '<span class="tt">친 칸에 남는 <b>숫자</b>는 그 칸을 <b>둘러싼 8칸에 숨은 폭탄 수</b>예요' +
-    ' — 0이면 둘레가 모두 안전!</span></p>';
+    '</div>';
 
   /* =========================================================
      시작
      ========================================================= */
   function start() {
-    A.prepare('bomb', INTRO);
+    A.prepare('bomb', introHtml());
     var G = A.state();
     G.left = TIME_LIMIT;
     G.hits = 0;
@@ -174,39 +165,13 @@
 
     G.wrap = wrap;
     G.board = A.el('bomb-board');
-    G.boxEl = A.el('bomb-boardbox');
     G.cornerEl = A.el('bomb-corner');
 
     buildStage(1);
     showTime(G, true);
     firstPlay = false;
 
-    /* 격자 크기를 게임판 높이에 맞춘다.
-       머리말의 "⌨️ 자판" 을 켜면 화면 아래에 자판 한 줄이 생기면서 게임판이 낮아진다.
-       예전처럼 vh 로만 크기를 잡으면 그때 격자 아랫줄이 잘려 나갔다.
-       자판을 켜고 끄는 것은 이 파일 밖(games.js)에서 일어나므로, 판 크기를 지켜본다. */
-    fit();
-    if (fitTimer) clearInterval(fitTimer);
-    fitTimer = setInterval(fit, 200);
-    window.addEventListener('resize', fit);
-  }
-
-  /** 게임판(#stage) 안에 들어가는 가장 큰 정사각형으로 격자를 맞춘다 */
-  function fit() {
-    var G = A.state();
-    if (!G || G.id !== 'bomb' || !G.boxEl || !G.boxEl.isConnected) {
-      if (fitTimer) { clearInterval(fitTimer); fitTimer = null; }
-      window.removeEventListener('resize', fit);
-      return;
-    }
-    var h = G.boxEl.clientHeight, w = G.boxEl.clientWidth;
-    if (!h || !w) return;
-    // 오른쪽 위로 튀어나오는 "모서리 낱말" 자리를 남겨 두려고 폭은 넉넉히 나눈다
-    var side = Math.floor(Math.min(h - 2, w * 0.56));
-    if (side < 150) side = 150;
-    if (side === G.bsz) return;
-    G.bsz = side;
-    G.wrap.style.setProperty('--bsz', side + 'px');
+    // 자판을 켜거나 화면을 돌리면 격자 컨테이너가 즉시 글자와 칸 크기를 다시 계산한다.
   }
 
   /* =========================================================
@@ -292,7 +257,7 @@
     A.el('bomb-goal').textContent = s.goal;
     A.el('bomb-mines').textContent = s.bombs;
     updateHud();
-    fit();
+
     draw();
   }
 
@@ -357,7 +322,7 @@
       G.left = 0;
       showTime(G);
       revealBombs();
-      A.gameOver('⏰ 3분이 다 됐어요 — 낱말 ' + G.hits + ' / ' + G.stage.goal + '개', false);
+      A.gameOver('3분이 다 됐어요', false, {detail:'낱말 ' + G.hits + ' / ' + G.stage.goal + '개'});
       return;
     }
     showTime(G);
@@ -513,8 +478,8 @@
 
     setTimeout(function () {
       var g = A.state();
-      if (!g || g.id !== 'bomb') return;
-      A.gameOver('💥 폭탄을 밟았어요! 낱말 ' + g.hits + ' / ' + g.stage.goal + '개', false);
+      if (g !== G || g.over) return;
+      A.gameOver('폭탄을 밟았어요', false, {detail:'낱말 ' + g.hits + ' / ' + g.stage.goal + '개'});
     }, 1150);
   }
 
@@ -545,8 +510,9 @@
     if (bonus > 0) A.bump(bonus);
 
     if (G.stage.no >= STAGES.length) {
-      A.gameOver('🎉 폭탄을 다 피했어요! ' + STAGES.length + '단계까지 성공 · 시간 보너스 +' +
-        G.bonusAll + '점', true);
+      A.gameOver('폭탄을 다 피했어요!', true, {
+        detail:STAGES.length + '단계까지 성공 · 시간 보너스 +' + G.bonusAll + '점'
+      });
       return;
     }
 

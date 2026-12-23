@@ -10,7 +10,7 @@ body[data-screen="game"] #app-header[hidden] { display:none }
 #s-game .overlay { justify-content:safe center }
 #s-game .overlay>* { flex-shrink:0 }
 #s-game .overlay .btnrow { flex-wrap:wrap;justify-content:center }
-#s-game .bomb-intro { overflow:auto;align-items:safe center }
+
 #s-game .gintro-box { max-width:min(94%,44em) }
 #s-game .gameinput input::placeholder { color:#a1b1c9 }
 
@@ -54,48 +54,10 @@ body[data-screen="game"] #app-header[hidden] { display:none }
   #s-game .gintro-box { margin:14px auto;padding:15px 13px }
   #s-game .gintro-box h2 { font-size:clamp(26px,8vw,36px) }
   #s-game .gintro-box p { font-size:15px;line-height:1.5;word-break:keep-all }
-  #s-game .gintro .bomb-intro-paper { padding:16px 11px;width:96% }
-  #s-game .bomb-title { font-size:clamp(25px,8.4vw,42px) }
-  #s-game .bomb-intro-desc { font-size:14px;word-break:keep-all }
-  #s-game .bomb-introart { gap:7px }
-  #s-game .bomb-introart .bi i { width:13vw;height:13vw }
-  #s-game .bomb-intro-go { font-size:15px }
-  #s-game .bomb-hud { width:100%;gap:5px }
-  #s-game .bomb-h { flex:1;min-width:0;padding:4px 3px }
-  #s-game .bomb-h .k { font-size:11px }
-  #s-game .bomb-h .v { font-size:15px }
-  #s-game .bomb-tip { font-size:12px }
-  #s-game .zoo-intro { overflow:auto;flex-direction:column;justify-content:safe center;padding:8px;gap:7px }
-  #s-game .zoo-introleft { flex-direction:row;justify-content:center;gap:10px;width:100% }
-  #s-game .zoo-bigturtle { width:100px }
-  #s-game .zoo-play { font-size:22px;margin:0;padding:3px 9px }
-  #s-game .zoo-introgo { font-size:12px;max-width:76px;margin:0;word-break:keep-all }
-  #s-game .zoo-introright { flex:none;overflow:visible;width:100%;max-height:none;padding:10px }
-  #s-game .zoo-introdesc { font-size:15px }
-  #s-game .zoo-introby, #s-game .zoo-introhint { font-size:13px }
-  #s-game .zoo-chiprow { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px }
-  #s-game .zoo-chip { padding:5px 0;min-width:0 }
-  #s-game .zoo-chip i { width:min(9vw,42px) }
-  #s-game .zoo-chip b, #s-game .zoo-chip u { font-size:11px;letter-spacing:-.03em;word-break:keep-all }
-  #s-game .zoo-diffrow { gap:5px }
-  #s-game .zoo-diffrow>span,#s-game .zoo-dchip { font-size:14px;padding:5px 7px }
-  #s-game .zoo-hud { top:7px;right:8px;gap:7px }
-  #s-game .zoo-catch { font-size:15px }
-  #s-game .zoo-ptbox,#s-game .zoo-time { font-size:12px }
-  #s-game .zoo-sub { left:9px;top:40px }
-  #s-game .zoo-streak, #s-game .zoo-diffbadge { font-size:12px }
-  #s-game .gun-wait { left:0;top:44px;transform:none;padding:5px 9px;width:auto }
-  #s-game .gun-wait span { font-size:12px }
-  #s-game .gun-wait b { font-size:16px }
-  #s-game .gun-introbox { padding-top:62px;margin-top:0 }
-  #s-game .gun-introbox .gintro-by { margin-top:0 }
-  #s-game .gun-introshop { top:5px;right:8px }
+
 }
 
 @container arena (max-width:760px) {
-  /* 동물이 등장하는 지점은 판 너비의 13%다. 긴 팻말도 시작점 왼쪽으로 넘치지 않는다. */
-  .zoo-an { font-size:clamp(14px,min(calc(var(--sc,1)*4.5cqw),5.2cqh),20px) }
-  .zoo-sign { font-size:min(1.45em,calc(24.5cqw / (var(--letters,4) + .8)));padding-inline:.22em }
   .cardwrap { padding:10px;gap:8px }
   .cards { gap:7px;padding:3px }
   .wcard { width:100%;max-width:390px;padding:7px 8px;gap:3px }
@@ -103,44 +65,17 @@ body[data-screen="game"] #app-header[hidden] { display:none }
   .wcard .wj { font-size:clamp(15px,4.8cqw,19px);width:clamp(22px,7.9cqw,32px);height:clamp(23px,4.7cqh,32px);border-radius:6px }
   .wcard .wmeta { font-size:12px }
   .falling,.falling.jamo { padding:6px 7px;font-size:clamp(15px,4.6cqw,20px) }
-  .rocket .rword { font-size:17px;padding:3px 6px }
   .molerule { top:4px;width:max-content;max-width:96%;white-space:normal;text-align:center;word-break:keep-all;font-size:12px;padding:4px 7px }
   .moles { padding:41px 7px 7px;gap:6px }
   .hole .sign { padding:3px 5px }
   .hole .word { font-size:clamp(13px,4.2cqw,18px) }
   .hole .msvg { max-width:28cqw }
-  .flipwrap { grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;inset:43px 5px 5px }
-  .fpanel { font-size:clamp(12px,3cqw,16px);border-radius:6px }
   .spells { gap:5px }
   .spell { padding:10px 3px;min-width:0 }
   .spell .sw { font-size:clamp(15px,4.1cqw,21px);text-align:center }
-  .snack { left:var(--slot-x)!important;top:var(--slot-y)!important;padding:clamp(6px,1.8cqh,12px) 5px;--rot:0deg }
-  .snack .sword { font-size:clamp(13px,4.25cqw,18px);padding:2px 5px }
-  .snack .bagico { font-size:clamp(12px,3.2cqh,22px) }
-  .claw-room { flex-direction:column;gap:7px;padding:7px }
-  .claw-machine { flex:1 1 auto;min-height:0;width:auto;min-width:0;max-width:96%;height:calc(100% - 80px) }
-  .claw-room .claw-side { display:grid;grid-template-columns:1fr auto;align-items:center;height:auto;width:100%;max-width:none;flex:none;gap:4px }
-  .claw-room .claw-rules,.claw-room .claw-shelf { display:none }
-  .claw-room .claw-shelfbox { border:0;background:none;padding:2px 4px }
-  .claw-room .claw-shelfhd { font-size:13px }
-  .claw-room .claw-shelfhd b { font-size:16px }
-  .claw-room .claw-info { grid-row:2;grid-column:1/-1 }
-  .claw-room .claw-hud { justify-content:center;gap:8px }
-  .claw-room .claw-ptbox { font-size:18px;min-width:38px;padding:1px 6px;border-width:2px }
-  .claw-room .claw-ptlb { font-size:14px }
-  .claw-room .claw-heart { height:23px;width:23px }
-  .claw-room .claw-info { padding:5px 8px;gap:3px;align-items:center;flex-wrap:nowrap }
-  .claw-room .claw-stg span { font-size:12px }
-  .claw-room .claw-stg b,.claw-room .claw-qno b { font-size:15px;margin-right:4px }
-  .claw-room .claw-qno { font-size:12px;white-space:nowrap }
-}
-@container arena (max-width:445px) {
-  .flipwrap { grid-template-columns:repeat(5,minmax(0,1fr)) }
-  .fpanel { font-size:clamp(12px,3.95cqw,16px) }
+
 }
 @container arena (max-height:360px) {
-  .snack { padding:6px 5px }
-  .snack .bagico { display:none }
   .moles { padding-top:32px }
   .wcard { padding:4px }
   .hole .msvg { max-height:60% }

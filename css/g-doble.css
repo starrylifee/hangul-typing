@@ -1,345 +1,161 @@
-/* g-doble.css — 타자 도블 (기획 · LEE 팀)
-   기획서 4쪽 [디자인 2] 를 그대로 옮겼다.
-   왼쪽 위 「나 / 보유한 카드 N장」 · 오른쪽 위 「AI / 보유한 카드 N장」 ·
-   가운데 위 「1단계 · 기본자리」 · 「시간 25초 남음」 막대 ·
-   왼쪽 동그란 카드(내 카드) · 가운데 큰 동그란 카드(더미) · 오른쪽 카드(AI, 뒷면).
-   3쪽 승리 화면(축하합니다!!! / 승리하셨습니다~ / 다시하기 · 다음단계)은 맨 아래.
-
-   크기는 vh 가 아니라 g-doble.js 의 fit() 이 게임판 높이를 재서 넣어 주는
-   --pile(가운데 카드 지름) 하나에서 전부 파생시킨다.
-   "⌨️ 자판" 을 켜서 판이 낮아져도 세 카드가 한 화면에 들어간다.
-     --pile 가운데 카드  --mine 내 카드  --foe AI 카드
-     --wfb 가운데 카드 낱말(화면에서 제일 큰 글자)  --wfm 내 카드 낱말
-     --hud "나"·"AI"   --hudb 보유 카드 수   --sub 잔 글씨   --lb 카드 이름표
-   ========================================================= */
-
+/* LEE 팀의 동그란 낱말 카드. 바깥은 경기장, 활자는 각 카드 크기를 기준으로 맞춘다. */
 .doble-table {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column;
-  padding: 6px clamp(10px, 2vw, 28px) 4px;
-  gap: 2px;
-  background:
-    radial-gradient(ellipse 80% 70% at 50% 0%, #1b2b3f 0%, #121a28 55%, #0a0e16 100%);
-  --pile: 300px; --mine: 240px; --foe: 132px;
-  --wfb: 31px; --wfm: 30px; --hud: 19px; --hudb: 16px; --sub: 13px; --lb: 12px;
-  --bar: 13px;
+  --felt:#08675e;--edge:clamp(8px,2cqh,20px);--desk:#073f40;--cream:#fffcf0;
+  --disk:min(32cqw,67cqh);--size:var(--disk);
+  position:absolute;inset:0;isolation:isolate;display:grid;grid-template-rows:auto minmax(0,1fr);
+  padding:var(--edge);color:white;font-weight:760;letter-spacing:-.025em;
+  background:radial-gradient(ellipse at 50% 40%,#83ffcf33,transparent 79%),
+    repeating-linear-gradient(104deg,#ffffff06 0 4cqw,transparent 4cqw 8cqw),var(--felt)
 }
-
-/* ---------------------------------------------------------
-   위쪽 — 나 / 단계·시간 / AI
-   HUD 는 낱말보다 커지면 안 된다 (--hud = 낱말의 0.6배)
-   --------------------------------------------------------- */
+.doble-table:before {
+  content:"";position:absolute;inset:var(--edge);border:2px dashed #aff8cf6e;
+  border-radius:clamp(18px,4cqh,40px);z-index:-1
+}
+.doble-table:after {
+  content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 3px 16px #03272740
+}
 .doble-top {
-  flex: none;
-  display: grid; grid-template-columns: 1fr auto 1fr;
-  align-items: start; gap: clamp(8px, 1.5vw, 20px);
+  position:relative;display:grid;grid-template-columns:1fr minmax(42%,auto) 1fr;align-items:center;
+  justify-items:center;gap:1cqw;margin:clamp(5px,1.5cqh,16px) 0 0;
+  font-size:clamp(16px,min(1.62cqw,3.75cqh),33px);line-height:1.05
 }
-.doble-side { display: flex; flex-direction: column; }
-.doble-side.me { align-items: flex-start; }
-.doble-side.ai { align-items: flex-end; }
-.doble-side .who {
-  font-weight: 900; letter-spacing: 1px; color: #fff;
-  font-size: var(--hud); line-height: 1.1;
+.doble-top b { font-size:1.4em;font-weight:900 }
+.doble-table .doble-side {
+  border-radius:4em;padding:.29em .84em .29em .43em;display:flex;
+  gap:.4em;align-items:center;line-height:1.05;background:var(--desk);
+  box-shadow:0 3px #12223d2b;white-space:nowrap
 }
-.doble-side.ai .who { color: #ffb4c4; }
-.doble-side .have {
-  color: #cfd9e8; font-weight: 800; white-space: nowrap;
-  font-size: var(--sub); margin-top: 1px;
-}
-.doble-side .have b {
-  color: #3ee0c0; font-size: var(--hudb); margin: 0 2px;
-}
-.doble-side.ai .have b { color: #ff8fab; }
-
+.doble-table .doble-side svg { width:1.9em;aspect-ratio:1 }
+.doble-side .who { padding-right:.61em;border-right:1px solid #ffffff5c }
+.doble-table .doble-side.me b { color:#ffde63 }
+.doble-table .doble-side.ai b { color:#a0d9ff }
 .doble-mid {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;gap:.25em .5em;
+  width:100%;font-size:clamp(15px,min(1.32cqw,3.2cqh),25px)
 }
-
-/* 가운데 위 — 1단계 · 기본자리 */
-.doble-stg {
-  text-align: center; padding: 1px clamp(8px, 1.4vw, 18px);
-  border: 2px solid rgba(255, 255, 255, .18); border-radius: 999px;
-  background: rgba(255, 255, 255, .06);
-  white-space: nowrap;
+.doble-stg { justify-self:start;white-space:nowrap }
+.doble-stg b { font-size:1em;font-weight:820 }
+#doble-stgnm { color:#d4fff4;font-weight:600 }
+#doble-sec { color:#ffe579;font-size:1.72em }
+#doble-bonus { text-align:right;white-space:nowrap }
+#doble-tbar {
+  grid-column:1/-1;width:100%;height:clamp(9px,2cqh,17px);padding:2px;background:#073f40;
+  border-radius:12px;overflow:hidden
 }
-.doble-stg b { color: #ffd166; font-weight: 900; font-size: var(--hudb); }
-.doble-stg span { color: #dbe4f0; font-weight: 800; font-size: var(--sub); margin-left: 4px; }
-
-/* 시간 25초 남음 막대 + 지금 맞히면 몇 점인지 */
-.doble-time { width: clamp(180px, 26vw, 340px); }
-.doble-time .lb {
-  color: #e7edf7; font-weight: 800; text-align: center;
-  font-size: var(--sub); margin-bottom: 2px; white-space: nowrap;
-}
-.doble-time .lb b { color: #ffd166; font-size: var(--hudb); }
-.doble-time .lb em {
-  font-style: normal; color: #7ee7c4; font-weight: 900; margin-left: 8px;
-}
-.doble-time .bar {
-  height: var(--bar); border-radius: 999px; overflow: hidden;
-  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .2);
-}
-.doble-time .bar i {
-  display: block; height: 100%; width: 100%;
-  background: linear-gradient(90deg, #7ee7c4, #3ee0c0);
-  transition: width .18s linear;
-}
-.doble-time .bar.hot i { background: linear-gradient(90deg, #ff9a5c, #ff4d6d); }
-
-/* ---------------------------------------------------------
-   가운데 — 내 카드 / 더미 / AI 카드 (주인공은 앞의 둘)
-   --------------------------------------------------------- */
+#doble-tb { display:block;height:100%;border-radius:12px;background:#ffdf6a }
+#doble-tbar.hot i { background:#ff9074 }
 .doble-row {
-  flex: 1; min-height: 0;
-  display: flex; align-items: center; justify-content: center;
-  gap: clamp(10px, 2.6vw, 46px);
+  display:grid;grid-template-columns:32% 37% 31%;place-items:center;align-self:stretch;
+  padding:0 1%;min-height:0;position:relative
 }
 .doble-col {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  --disk-size:calc(var(--disk) * .97);
+  display:grid;align-items:center;justify-items:center;grid-template-rows:calc(var(--disk) * 1.05) auto;
+  gap:clamp(7px,1.8cqh,18px);min-width:0
 }
-.doble-col.foe { align-self: center; }
+.doble-col.mid { --disk-size:calc(var(--disk) * 1.05);z-index:1 }
+.doble-col.foe { --disk-size:calc(var(--disk) * .75) }
 .doble-lb {
-  color: #9fb0c6; font-weight: 800; white-space: nowrap;
-  font-size: var(--lb);
+  color:#fff;line-height:1.18;font-size:clamp(15px,min(3.3cqh,1.5cqw),25px);
+  text-shadow:0 1px 1px var(--desk);white-space:nowrap;font-weight:700
 }
-.doble-col.mid .doble-lb { color: #ffd166; }
-.doble-lb b { color: #fff; }
-.doble-lb .dim { color: #6f7f95; font-weight: 700; }
-
-/* 동그란 카드 — 그림 그대로 원 안에 낱말이 흩어져 있다 */
+.doble-col.mid .doble-lb span { color:#ffe57c;margin-left:.35em }
+.doble-card,.doble-pilebox {
+  --ring:#ff886c;position:relative;aspect-ratio:1;width:var(--disk-size);border-radius:50%;
+  box-shadow:0 .72cqh #132d42,0 1.7cqh 1.3cqh #05212555;background:var(--cream)
+}
 .doble-card {
-  position: relative; border-radius: 50%;
-  background: radial-gradient(circle at 36% 26%, #fff 0%, #f8f3ea 55%, #ece3d3 100%);
-  border: 3px solid #2b241d;
-  box-shadow: 0 10px 22px -8px rgba(0, 0, 0, .75), inset 0 -10px 20px -12px rgba(0, 0, 0, .35);
-  flex: none;
+  container-type:inline-size;isolation:isolate;
+  border:clamp(2px,.63cqh,5px) solid #152d43
 }
-.doble-card.mine {
-  width: var(--mine); height: var(--mine);
-  font-size: var(--wfm);
-  box-shadow: 0 0 0 3px rgba(126, 231, 196, .28), 0 12px 24px -8px rgba(0, 0, 0, .8);
+.doble-pilebox {
+  background:#efdbc1;box-shadow:0 1.7cqh #bfa17b,0 2.25cqh #132d42,0 3cqh 1.3cqh #05212555
 }
-.doble-card.big {
-  width: var(--pile); height: var(--pile);
-  font-size: var(--wfb);
-  box-shadow: 0 0 0 4px rgba(255, 209, 102, .3), 0 14px 28px -8px rgba(0, 0, 0, .8);
+.doble-pilebox .doble-card { --ring:#4b92e1;box-shadow:0 .6cqh #efdbc1,0 .95cqh #152d43 }
+.doble-card:not(.back):before {
+  content:"";position:absolute;inset:2cqw;border-radius:50%;border:max(2px,1.8cqw) solid var(--ring);
+  outline:max(1px,.55cqw) dashed #ebd7b8;outline-offset:1cqw
 }
-/* AI 카드는 뒷면 — 여기서 정답을 찾는 게 아니라는 걸 한눈에 */
-.doble-card.foe {
-  width: var(--foe); height: var(--foe);
-  background: none; border: 0; overflow: visible;
-  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .8);
-  opacity: .92;
+.doble-card:not(.back):after {
+  content:"";position:absolute;width:7cqw;height:7cqw;left:46.5%;top:49%;z-index:-1;
+  clip-path:polygon(50% 0,61% 36%,100% 50%,61% 64%,50% 100%,39% 64%,0 50%,39% 36%);background:#ebd7b8
 }
-.doble-card.foe .doble-svg { width: 100%; height: 100%; display: block; }
-.doble-backn {
-  position: absolute; left: 50%; bottom: -6%; transform: translateX(-50%);
-  padding: 1px 10px; border-radius: 999px; white-space: nowrap;
-  background: #f4ecdd; border: 2px solid #2b241d;
-  color: #2b241d; font-weight: 900; font-size: calc(var(--sub) * .95);
-  line-height: 1.25; pointer-events: none;
-}
-.doble-backn b { font-size: var(--hudb); }
-
-/* 손그림 결 — 다른 학생 게임(인형·동물)과 같은 굵은 갈색 외곽선 */
-.doble-svg {
-  stroke: #2b241d; stroke-width: 2.4;
-  stroke-linejoin: round; stroke-linecap: round;
-}
-
-/* 카드 안 낱말 — 자리·기울기·크기가 조금씩 다르고, 낱말마다 색이 다르다.
-   같은 낱말은 어느 카드에 있어도 같은 색이라 눈으로 짝을 찾을 수 있다. */
+.doble-card.back { display:grid;place-items:center;transform:rotate(11deg) }
+.doble-back { width:94%;height:auto;display:block }
+.doble-backn { position:absolute;opacity:0;pointer-events:none }
 .doble-w {
-  position: absolute;
-  transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1));
-  white-space: nowrap; font-weight: 900; color: var(--wc, #23262e);
-  letter-spacing: -.03em; line-height: 1;
-  transition: color .2s;
+  position:absolute;display:block;font-weight:875;color:var(--wc);white-space:nowrap;
+  transform:translate(-50%,-50%) rotate(var(--rot)) scale(var(--sc));letter-spacing:-.045em;
+  font-size:var(--size);line-height:1.07;border-radius:.25em
 }
-.doble-w .hit { color: #0e9c78; }          /* 이미 친 글자 — 앱 공통 색 */
-.doble-w.lock { text-shadow: 0 0 10px rgba(14, 156, 120, .35); }
-.doble-w.found {
-  color: #0e9c78;
-  text-shadow: 0 0 14px rgba(62, 224, 192, .85);
-  animation: dobleFound .5s ease-out;
+.doble-w .hit { color:#075a3e;background:#a3f4ce }
+.doble-w.lock,.doble-w.found { background:#ffef92;box-shadow:0 0 0 .085em #ffef92 }
+.doble-w.found { outline:2px solid #14735d }
+.doble-w.dmiss { background:#ffdfd9;color:#86233f;outline:2px solid #e95c7f }
+.doble-wrong:not(:empty) {
+  position:absolute;bottom:3cqh;right:3cqw;padding:.42em .83em;color:#86233f;background:#ffe7ec;
+  font-size:clamp(14px,2.7cqh,23px);border-radius:12px;z-index:4
 }
-@keyframes dobleFound {
-  0% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1)); }
-  45% { transform: translate(-50%, -50%) rotate(0deg) scale(calc(var(--sc, 1) * 1.35)); }
-  100% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1)); }
+.doble-card.in { animation:db-in .28s ease-out }
+.doble-card.to-me,.doble-card.to-ai { animation:db-fly .55s ease-in-out both }
+.doble-card.shake { animation:db-shake .32s ease-out }
+.doble-card.pop { animation:db-pop .32s ease-out }
+@keyframes db-in { from { transform:translateY(2%) scale(.94) rotate(-5deg) } }
+@keyframes db-fly {
+  23% { transform:scale(1.04) rotate(5deg) }
+  85%,100% { transform:translate(var(--fx),var(--fy)) scale(.78) rotate(-12deg);opacity:0 }
 }
-/* 못 찾은 낱말 — 클래스 이름이 style.css 의 .miss(오답 목록)와 겹치면
-   그 배경·여백을 그대로 물려받아 낱말 위에 까만 상자가 생긴다. 그래서 dmiss 로 쓴다. */
-.doble-w.dmiss {
-  color: #d92847;
-  text-shadow: 0 0 12px rgba(255, 107, 129, .7);
-}
+@keyframes db-shake { 15%,65% { translate:-2% 0 } 35%,85% { translate:2% 0 } }
+@keyframes db-pop { 40% { scale:1.055 } }
 
-/* 더미 — 카드가 쌓인 두께가 아래로 삐죽 보인다 (SVG) */
-.doble-pilebox { position: relative; display: flex; align-items: center; justify-content: center; }
-.doble-stacksvg {
-  position: absolute; left: 50%; top: 50%;
-  width: calc(var(--pile) * 1.27); height: calc(var(--pile) * 1.27);
-  transform: translate(-50%, -50%);
-  pointer-events: none; z-index: 1;
+@container arena (max-width:1040px) {
+  #doble-stgnm { display:none }
+  .doble-top { grid-template-columns:1fr 43% 1fr }
 }
-.doble-pilebox .doble-card { position: relative; z-index: 2; }
-
-/* 카드가 들어오고 나가는 움직임 */
-.doble-card.in { animation: dobleIn .38s ease-out; }
-@keyframes dobleIn {
-  0% { transform: translateY(-14px) scale(.86); opacity: 0; }
-  100% { transform: translateY(0) scale(1); opacity: 1; }
+@container arena (max-width:750px) or (max-aspect-ratio:1.4) {
+  .doble-table { --disk:min(44cqw,65cqh) }
+  .doble-row { grid-template-columns:1fr 1fr }
+  .doble-col.foe { display:none }
+  .doble-top { grid-template-columns:1fr 42% 1fr;font-size:15px }
+  .doble-mid { font-size:14px }
+  .doble-table .doble-side { font-size:14px }
+  .doble-side.me svg { display:none }
+  #doble-sec { font-size:1.4em }
 }
-/* 가져오면 내 쪽으로, 뺏기면 AI 쪽으로 날아간다 (--fx/--fy 는 js 가 픽셀로 재 준다) */
-.doble-card.to-me {
-  transition: transform .55s cubic-bezier(.4, 0, .2, 1), opacity .5s .15s;
-  transform: translate(var(--fx, -40vw), var(--fy, 0px)) scale(.42) rotate(-18deg);
-  opacity: 0;
+@container arena (max-width:610px) {
+  .doble-table { --edge:5px }
+  .doble-top { grid-template-columns:1fr 44% 1fr;gap:1%;margin:9px 3px 2px }
+  .doble-table .doble-side { flex-direction:column;gap:2px;border-radius:13px;padding:4px 6px;min-width:70% }
+  .doble-table .doble-side .who { border:0;padding:0 }
+  .doble-table .doble-side svg { display:none }
+  .doble-mid { display:flex;gap:3px 5px;justify-content:center;flex-wrap:wrap;align-items:baseline }
+  .doble-mid #doble-bonus { font-size:13px;order:4 }
+  #doble-tbar { height:8px;padding:1px }
+  .doble-lb { font-size:14px }
+  .doble-col { --disk-size:var(--disk) }
+  .doble-col.mid { --disk-size:var(--disk) }
+  .doble-wrong:not(:empty) { top:10px;bottom:auto;right:10px;font-size:12px;padding:5px;max-width:5em;text-align:center }
 }
-.doble-card.to-ai {
-  transition: transform .8s cubic-bezier(.4, 0, .2, 1), opacity .7s .25s;
-  transform: translate(var(--fx, 40vw), var(--fy, 0px)) scale(.42) rotate(18deg);
-  opacity: 0;
+@container arena (max-aspect-ratio:1/1) {
+  .doble-table { --disk:min(71cqw,calc(47cqh - 32px)) }
+  .doble-row { padding:0 2.4cqw 2.2cqh;grid-template-columns:1fr;grid-template-rows:1fr 1fr }
+  .doble-col,.doble-col.mid {
+    --disk-size:var(--disk);display:flex;width:100%;justify-content:space-evenly;gap:0
+  }
+  .doble-col.mid { flex-direction:row-reverse }
+  .doble-lb { display:grid;place-content:center;min-width:20cqw;text-align:center }
+  .doble-col.mid .doble-lb span { margin:5px 0 0 }
+  .doble-card { box-shadow:0 3px #132d42,0 5px 8px #05212555 }
+  .doble-pilebox { box-shadow:0 1cqh #bfa17b,0 1.44cqh #132d42,0 1.7cqh 1.1cqh #05212555 }
+  .doble-pilebox .doble-card { box-shadow:0 .36cqh #efdbc1,0 .62cqh #152d43 }
 }
-.doble-card.pop { animation: doblePop .38s ease-out; }
-@keyframes doblePop {
-  0% { transform: scale(.7); }
-  60% { transform: scale(1.1); }
-  100% { transform: scale(1); }
+@container arena (max-height:340px) and (min-aspect-ratio:1/1) {
+  .doble-table { --disk:min(44cqw,calc(85cqh - 63px)) }
+  .doble-mid #doble-bonus { display:none }
+  .doble-row { grid-template-columns:1fr 1fr }
+  .doble-col.foe { display:none }
+  .doble-col { gap:2cqh }
 }
-/* 오답 — 카드가 부르르 떨린다 */
-.doble-card.shake { animation: dobleShake .45s cubic-bezier(.36, .07, .19, .97); }
-@keyframes dobleShake {
-  10%, 90% { transform: translateX(-3px) rotate(-1deg); }
-  20%, 80% { transform: translateX(5px) rotate(1.5deg); }
-  30%, 50%, 70% { transform: translateX(-9px) rotate(-2deg); }
-  40%, 60% { transform: translateX(9px) rotate(2deg); }
-}
-
-.doble-tip {
-  flex: none; text-align: center; margin: 0;
-  color: #9fb0c6; font-weight: 700; font-size: var(--lb);
-}
-.doble-tip b { color: #ffd166; }
-.doble-wrong { color: #ff8fab; font-weight: 800; }
-
-/* ---------------------------------------------------------
-   승리 화면 — 기획서 3쪽 그림 그대로
-   --------------------------------------------------------- */
-.doble-end {
-  position: absolute; inset: 0; z-index: 30;
-  display: flex; flex-direction: column;
-  background:
-    radial-gradient(ellipse 70% 60% at 50% 45%, #16233a 0%, #0b1220 55%, #070b12 100%);
-  padding: clamp(8px, 1.8vh, 22px) clamp(16px, 3vw, 44px) clamp(6px, 1.4vh, 16px);
-}
-.doble-endtop {
-  flex: none; display: flex; justify-content: space-between; align-items: flex-start;
-}
-.doble-end .doble-side .who { font-size: clamp(16px, 2.8vh, 30px); }
-.doble-end .doble-side .have { font-size: clamp(12px, 2vh, 20px); }
-.doble-endmid {
-  flex: 1; min-height: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: clamp(2px, .6vh, 8px);
-}
-.doble-trophy {
-  width: clamp(56px, 13vh, 130px); height: clamp(56px, 13vh, 130px);
-  display: block; flex: none;
-  animation: dobleTro .8s ease-out;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .6));
-}
-@keyframes dobleTro {
-  0% { transform: translateY(-24px) rotate(-14deg) scale(.6); opacity: 0; }
-  60% { transform: translateY(0) rotate(6deg) scale(1.1); opacity: 1; }
-  100% { transform: translateY(0) rotate(0) scale(1); }
-}
-.doble-endmid h2 {
-  margin: 0; font-weight: 900; color: #fff;
-  font-size: clamp(26px, 6vh, 60px); letter-spacing: -.02em;
-}
-.doble-end.win .doble-endmid h2 {
-  color: #ffd166; text-shadow: 0 0 26px rgba(255, 209, 102, .45);
-  animation: dobleCheer .7s ease-out;
-}
-@keyframes dobleCheer {
-  0% { transform: scale(.7); opacity: 0; }
-  60% { transform: scale(1.08); opacity: 1; }
-  100% { transform: scale(1); }
-}
-.doble-endmid p {
-  margin: 0; color: #dbe4f0; font-weight: 800;
-  font-size: clamp(16px, 3.4vh, 36px);
-}
-.doble-endmid p.doble-endnote {
-  color: #9fb0c6; font-weight: 700; font-size: clamp(11px, 1.9vh, 19px);
-}
-.doble-endmid p.doble-endnote b { color: #7ee7c4; }
-.doble-endbtns {
-  display: flex; gap: clamp(10px, 2vw, 28px);
-  margin-top: clamp(8px, 2vh, 26px);
-}
-.doble-btn {
-  font-family: inherit; cursor: pointer;
-  padding: clamp(7px, 1.4vh, 16px) clamp(16px, 2.8vw, 44px);
-  font-size: clamp(15px, 2.7vh, 28px); font-weight: 900;
-  color: #16202e; background: #f2f5fa;
-  border: 3px solid #2b241d; border-radius: 10px;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, .45);
-}
-.doble-btn:hover { background: #fff; transform: translateY(-1px); }
-.doble-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
-.doble-btn.go { background: linear-gradient(180deg, #ffe07a, #f0b03c); }
-.doble-btn:focus-visible { outline: 4px solid #3ee0c0; outline-offset: 3px; }
-.doble-more {
-  margin-top: clamp(6px, 1.4vh, 16px);
-  background: none; border: 0; cursor: pointer; font-family: inherit;
-  color: #8fa1b8; font-weight: 700; text-decoration: underline;
-  font-size: clamp(11px, 1.8vh, 17px);
-}
-.doble-more:hover { color: #cfd9e8; }
-
-/* ---------------------------------------------------------
-   인트로 한 장
-   --------------------------------------------------------- */
-.doble-introbg {
-  position: absolute; inset: 0;
-  background: radial-gradient(ellipse 60% 55% at 50% 40%, #2a4560 0%, #16233a 50%, #080d16 100%);
-}
-.doble-introbg::after {
-  content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(125deg,
-      rgba(255, 255, 255, .06) 0 6px, rgba(255, 255, 255, 0) 6px 16px);
-}
-.doble-introbox { background: rgba(10, 18, 30, .8); border-color: rgba(126, 231, 196, .4); }
-.doble-introrow {
-  display: flex; align-items: center; justify-content: center;
-  gap: clamp(6px, 1.2vw, 16px); margin: clamp(6px, 1.4vh, 16px) 0 4px;
-}
-.doble-minic {
-  position: relative; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 2px;
-  width: clamp(72px, 12vh, 110px); height: clamp(72px, 12vh, 110px);
-  border-radius: 50%; background: #f8f3ea; border: 3px solid #2b241d;
-}
-.doble-minic i {
-  font-style: normal; font-weight: 900;
-  font-size: clamp(11px, 1.8vh, 16px);
-}
-.doble-minic i:nth-child(2) { transform: rotate(-8deg); }
-.doble-minic i:last-child { transform: rotate(7deg); }
-.doble-minic.back {
-  background: none; border: 0; height: auto; gap: 4px;
-}
-.doble-minic.back .doble-svg { width: 100%; height: auto; }
-.doble-minic.back em {
-  font-style: normal; font-weight: 800; color: #9fb0c6; white-space: nowrap;
-  font-size: clamp(9px, 1.4vh, 13px); line-height: 1.15; text-align: center;
-}
-.doble-eq { color: #7ee7c4; font-weight: 900; font-size: clamp(16px, 3vh, 28px); }
-
-@media (prefers-reduced-motion: reduce) {
-  .doble-card.in, .doble-card.pop, .doble-card.shake,
-  .doble-endmid h2, .doble-trophy, .doble-w.found { animation: none; }
+@media (prefers-reduced-motion:reduce) {
+  .doble-table .doble-card { animation:none }
 }

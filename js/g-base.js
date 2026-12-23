@@ -70,290 +70,19 @@
      그림 — 기획서 3·4쪽을 SVG 로 옮겼다
      ========================================================= */
 
-  /* 야구장 — 초록 잔디 + 주황 다이아몬드 + 베이스 네 개 (기획서 3쪽)
-     preserveAspectRatio="none" 이라 viewBox 좌표가 곧 화면의 % 다.
-     기획서 그림도 가로로 납작한 다이아몬드라 오히려 그림에 가깝다. */
-  function fieldSvg() {
-    var s = '<svg class="base-fieldsvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">';
-    s += '<defs>' +
-      '<linearGradient id="bsGrass" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0" stop-color="#8fd14f"/><stop offset="1" stop-color="#4fa32b"/></linearGradient>' +
-      '<linearGradient id="bsDirt" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0" stop-color="#f0a35e"/><stop offset="1" stop-color="#d9762f"/></linearGradient>' +
-      '</defs>';
-    // 잔디
-    s += '<rect x="0" y="0" width="100" height="100" fill="url(#bsGrass)"/>';
-    // 크레용으로 세로로 그은 듯한 잔디 결 (기획서 그림의 초록 세로 선)
-    for (var i = 0; i < 25; i++) {
-      s += '<rect x="' + (i * 4) + '" y="0" width="2" height="100" fill="#ffffff" opacity="' +
-        (i % 2 ? '.08' : '.03') + '"/>';
-    }
-    // 외야 담장
-    s += '<path d="M0 16 C26 2 74 2 100 16 L100 0 L0 0 Z" fill="#2f6b3a"/>';
-    /* 담장 선 · 베이스 · 타석 · 홈플레이트는 원래 흰색이었다.
-       흰 공이 그 위를 지나가면 공이 어디 있는지 안 보였다(검토 지적).
-       그림에서 빼지는 않고 대비만 낮춘다 — 공보다 눈에 덜 띄게. */
-    s += '<path d="M0 16 C26 2 74 2 100 16" fill="none" stroke="#dcd6bc" stroke-width="1.4" opacity=".75"/>';
-    // 주황 다이아몬드(내야) — 바깥 주황, 안쪽 초록이라 베이스 길이 띠로 보인다
-    s += '<polygon points="50,6 96,52 50,98 4,52" fill="url(#bsDirt)"/>';
-    s += '<polygon points="50,19 81,52 50,85 19,52" fill="url(#bsGrass)" opacity=".95"/>';
-    // 마운드
-    s += '<ellipse cx="50" cy="46" rx="10" ry="7.5" fill="url(#bsDirt)"/>';
-    s += '<rect x="47.5" y="44.5" width="5" height="1.8" rx=".8" fill="#e2dcc2"/>';
-    // 홈 주변 흙과 타석
-    s += '<ellipse cx="50" cy="90" rx="17" ry="10" fill="url(#bsDirt)"/>';
-    s += '<rect x="33" y="83" width="7" height="13" fill="none" stroke="#f7efd8" stroke-width=".8" opacity=".5"/>';
-    s += '<rect x="60" y="83" width="7" height="13" fill="none" stroke="#f7efd8" stroke-width=".8" opacity=".5"/>';
-    // 베이스 네 개
-    s += base3(88, 52) + base3(50, 14) + base3(12, 52);
-    // 홈플레이트 (오각형)
-    s += '<polygon points="50,94.5 46,91.5 46,88 54,88 54,91.5" fill="#e6dfc6" stroke="#a89c78" stroke-width=".5"/>';
-    s += '</svg>';
-    return s;
-  }
-  function base3(x, y) {
-    return '<polygon points="' + x + ',' + (y - 4) + ' ' + (x + 4.5) + ',' + y + ' ' +
-      x + ',' + (y + 4) + ' ' + (x - 4.5) + ',' + y + '" fill="#e6dfc6" stroke="#a89c78" stroke-width=".6"/>';
-  }
-
-  /* ---------- 그림 규칙 (여섯 게임 공통) ----------
-     외곽선 #2b241d · 두께 = viewBox 높이의 약 2.4% · linejoin/linecap 은 round · 단색 평면.
-     팔다리처럼 "칠하지 않고 굵은 선으로만 그린" 부분은 테두리를 줄 수가 없다.
-     그래서 같은 선을 진한 색으로 한 번 더 굵게 깔아(.bol) 외곽선을 만든다.
-     굵기는 CSS 의 .bol 규칙이 정한다 — 사람 그림은 viewBox 130 → 3.1 씩 양쪽. */
-  function ol(s) { return '<g class="bol">' + s + '</g>' + s; }
-
-  /* 투수 — 기획서 그림의 "가운데 위에서 공을 던지는 사람" */
-  function pitcherSvg() {
-    var legs = '<path class="bpk" d="M44 78 L36 118"/><path class="bpk" d="M56 78 L66 116"/>' +
-      '<path class="bps" d="M36 118 L28 120"/><path class="bps" d="M66 116 L74 118"/>';
-    var arms = '<path class="bpa" d="M64 46 C78 40 86 28 84 18"/>' +
-      '<path class="bpa" d="M36 48 C26 54 22 64 24 72"/>';
-    return '<svg viewBox="0 0 100 130" aria-hidden="true">' +
-      '<ellipse cx="50" cy="126" rx="26" ry="4" fill="rgba(0,0,0,.22)"/>' +
-      // 다리
-      ol(legs) +
-      // 몸통(유니폼)
-      '<path class="bpj" d="M50 34 C36 34 32 46 32 58 L34 82 L66 82 L68 58 C68 46 64 34 50 34 Z"/>' +
-      '<path class="bpn" d="M50 34 L50 82" />' +
-      // 던지는 팔 + 공
-      ol(arms) +
-      '<circle class="bph" cx="24" cy="74" r="5"/>' +
-      '<circle cx="86" cy="14" r="6.5" fill="#fdfcf7" stroke="#2b241d" stroke-width="3.1"/>' +
-      // 머리 + 모자
-      '<circle class="bph" cx="50" cy="22" r="12"/>' +
-      '<path class="bpc" d="M38 19 C38 9 62 9 62 19 Z"/>' +
-      '<path class="bpc" d="M62 19 L74 21 L62 23 Z"/>' +
-      '</svg>';
-  }
-
-  /* 타자 — 홈플레이트에 서 있다 (배트를 든 사람) */
-  function batterSvg() {
-    var legs = '<path class="bpk" d="M45 80 L38 120"/><path class="bpk" d="M57 80 L66 120"/>' +
-      '<path class="bps" d="M38 120 L30 122"/><path class="bps" d="M66 120 L74 122"/>';
-    var arms = '<path class="bpa" d="M66 50 C76 44 80 34 78 26"/>' +
-      '<path class="bpa" d="M36 50 C46 42 60 34 74 30"/>';
-    return '<svg viewBox="0 0 100 130" aria-hidden="true">' +
-      '<ellipse cx="50" cy="126" rx="24" ry="4" fill="rgba(0,0,0,.22)"/>' +
-      ol(legs) +
-      '<path class="bpj" d="M50 36 C37 36 33 48 33 60 L35 84 L67 84 L69 60 C69 48 63 36 50 36 Z"/>' +
-      ol(arms) +
-      /* 배트는 따로 묶어 둔다 — 칠 때 손을 축으로 이 묶음만 돌려서 휘두른다 */
-      '<g class="bpbat">' +
-      '<path d="M74 30 L96 6" stroke="#2b241d" stroke-width="13.2" stroke-linecap="round" fill="none"/>' +
-      '<path d="M74 30 L96 6" stroke="#c98a4b" stroke-width="7" stroke-linecap="round" fill="none"/>' +
-      '<circle cx="98" cy="4" r="4" fill="#2b2f3a" stroke="#2b241d" stroke-width="3.1"/>' +
-      '</g>' +
-      '<circle class="bph" cx="50" cy="24" r="12"/>' +
-      '<path class="bpc" d="M38 21 C38 11 62 11 62 21 Z"/>' +
-      '<path class="bpc" d="M38 21 L34 24 L38 25 Z"/>' +
-      '</svg>';
-  }
-
-  /* 주자 — 루에 서 있는 사람. 투수·타자와 같은 그림체(같은 클래스, 같은 선 굵기)를 쓴다.
-     유니폼 색은 CSS 에서 우리 팀(--me1/--me2) / 상대 팀(--you1/--you2) 으로 갈린다. */
-  function runnerSvg() {
-    // 다리 · 팔은 흔드는 묶음(.rlg / .rar) 안에 외곽선까지 함께 넣는다.
-    // 그래야 달릴 때 진한 선과 살색 선이 따로 놀지 않는다.
-    var la = '<path class="bpk" d="M45 80 L39 102 L43 122"/><path class="bps" d="M43 122 L34 124"/>';
-    var lb = '<path class="bpk" d="M57 80 L68 98 L63 118"/><path class="bps" d="M63 118 L72 121"/>';
-    var ab = '<path class="bpa" d="M36 51 C26 57 22 67 25 75"/>';
-    var aa = '<path class="bpa" d="M66 51 C76 45 80 35 78 27"/>';
-    return '<svg viewBox="0 0 100 130" aria-hidden="true">' +
-      '<ellipse cx="50" cy="126" rx="21" ry="4" fill="rgba(0,0,0,.24)"/>' +
-      // 다리 — 한 발은 루를 딛고 한쪽 무릎은 살짝 든 "달릴 준비" 자세.
-      // 달릴 때는 CSS 가 이 두 묶음을 번갈아 흔든다 (.rlg)
-      '<g class="rlg a">' + ol(la) + '</g>' +
-      '<g class="rlg b">' + ol(lb) + '</g>' +
-      // 몸통(유니폼)
-      '<path class="bpj" d="M50 36 C38 36 34 47 34 59 L36 82 L66 82 L68 59 C68 47 62 36 50 36 Z"/>' +
-      '<path class="bpn" d="M50 36 L50 82"/>' +
-      // 팔 — 뒤로 한 번, 앞으로 한 번 (다리와 엇갈리게 흔든다)
-      '<g class="rar b">' + ol(ab) + '</g>' +
-      '<g class="rar a">' + ol(aa) + '</g>' +
-      // 머리 + 헬멧
-      '<circle class="bph" cx="50" cy="24" r="12"/>' +
-      '<path class="bpc" d="M38 21 C38 11 62 11 62 21 Z"/>' +
-      '<path class="bpc" d="M62 21 L73 23 L62 25 Z"/>' +
-      '</svg>';
-  }
-
-  /* 야구공 — 낱말이 공에 쓰여 있다 (규칙 6).
-     공 색과 실밥 색은 CSS 가 종류(k1/k2/k3/khr)에 따라 바꾼다. */
-  function ballSvg() {
-    return '<svg class="base-ballsvg" viewBox="0 0 100 100" aria-hidden="true">' +
-      '<circle class="bl-face" cx="50" cy="50" r="46" stroke-width="2"/>' +
-      '<path class="bl-seam" d="M22 14 C36 30 36 70 22 86" fill="none" stroke-width="3.4" stroke-linecap="round"/>' +
-      '<path class="bl-seam" d="M78 14 C64 30 64 70 78 86" fill="none" stroke-width="3.4" stroke-linecap="round"/>' +
-      seams(26, 22, 78) + seams(74, 22, 78) +
-      // 홈런 공에서만 보이는 반짝임
-      '<g class="bl-spark">' +
-      star(12, 16) + star(88, 24) + star(20, 84) + star(84, 78) +
-      '</g>' +
-      '</svg>';
-  }
-  function star(x, y) {
-    return '<path d="M' + x + ' ' + (y - 9) + ' Q' + (x + 2) + ' ' + (y - 2) + ' ' + (x + 9) + ' ' + y +
-      ' Q' + (x + 2) + ' ' + (y + 2) + ' ' + x + ' ' + (y + 9) +
-      ' Q' + (x - 2) + ' ' + (y + 2) + ' ' + (x - 9) + ' ' + y +
-      ' Q' + (x - 2) + ' ' + (y - 2) + ' ' + x + ' ' + (y - 9) + ' Z" fill="#fff2c0"/>';
-  }
-  function seams(x, y0, y1) {
-    var s = '', n = 7, i, y;
-    for (i = 0; i < n; i++) {
-      y = y0 + (y1 - y0) * (i / (n - 1));
-      var d = x < 50 ? -7 : 7;
-      s += '<path class="bl-seam" d="M' + x + ' ' + y + ' l' + d + ' ' + (i < n / 2 ? 4 : -4) +
-        '" stroke-width="2" stroke-linecap="round" fill="none"/>';
-    }
-    return s;
-  }
-
-  /* 배트 — 기획서 3쪽 아래쪽에 누워 있는 그 배트 (수비 화면에는 없다) */
-  function batSvg() {
-    return '<svg class="base-batsvg" viewBox="0 0 220 44" aria-hidden="true">' +
-      '<defs><linearGradient id="bsBat" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0" stop-color="#e0b076"/><stop offset="1" stop-color="#a9743a"/></linearGradient></defs>' +
-      '<path d="M60 22 C60 12 84 6 130 6 L206 6 C216 6 216 38 206 38 L130 38 C84 38 60 32 60 22 Z" fill="url(#bsBat)" stroke="#6d4520" stroke-width="2.5"/>' +
-      '<rect x="26" y="15" width="36" height="14" rx="6" fill="#2c2c30" stroke="#141417" stroke-width="2.5"/>' +
-      '<path d="M34 15 L34 29 M42 15 L42 29 M50 15 L50 29" stroke="#6d6d75" stroke-width="1.6"/>' +
-      '<ellipse cx="20" cy="22" rx="10" ry="12" fill="#3a3a40" stroke="#141417" stroke-width="2.5"/>' +
-      '</svg>';
-  }
-
-  /* 해 — 기획서 4쪽 왼쪽 위 (노란 동그라미 + 빛살) */
+  var S = STUDENT_STAGE, art = STUDENT_ART;
+  function runnerSvg() { return S.athlete('run'); }
   function sunSvg() {
-    var r = '';
-    for (var i = 0; i < 12; i++) {
-      var a = i * 30 * Math.PI / 180;
-      r += '<line class="sray" x1="' + (50 + 34 * Math.cos(a)).toFixed(1) + '" y1="' + (50 + 34 * Math.sin(a)).toFixed(1) +
-        '" x2="' + (50 + 47 * Math.cos(a)).toFixed(1) + '" y2="' + (50 + 47 * Math.sin(a)).toFixed(1) + '"/>';
-    }
-    // 빛살도 진한 선을 밑에 깔아 외곽선을 만든다 (viewBox 100 → 2.4 씩 양쪽)
-    return '<svg class="base-sunsvg" viewBox="0 0 100 100" aria-hidden="true"><g class="rays">' +
-      ol(r) + '</g>' +
-      '<circle cx="50" cy="50" r="29" fill="#ffe14d" stroke="#2b241d" stroke-width="2.4"/></svg>';
+    var rays = art.many(12, function(i) {
+      return art.at(0,0,1,art.line('M0-43V-55','#ffae32',7),i*30);
+    });
+    return art.svg(rays + art.dot(0,0,33,'#ffde61',art.ink,3) +
+      art.at(0,-4,1,art.eyes(14)+art.cheeks(19,'#ffab57')+art.smile),'-60 -60 120 120');
+  }
+  function ballSvg() {
+    return art.svg(art.at(0,0,1,art.ball(false,'var(--ball)'),90),'-66 -66 132 132','base-ballsvg');
   }
 
-  /* 갈색 야구 글러브 — 기획서 4쪽 가운데 (손목에서 팔이 오른쪽 아래로 뻗는다)
-     ── 그리는 방법 ─────────────────────────────────────────────
-     손가락 네 갈래 · 엄지 · 손바닥 · 뒤꿈치를 각각 그린 뒤 **같은 도형을 두 번** 그린다.
-       1차 : 진갈색으로 굵게(테두리 두께만큼 부풀려서)  → 바깥 윤곽선이 생긴다
-       2차 : 가죽색으로 원래 크기                        → 부품끼리의 경계선이 덮인다
-     이러면 부품을 붙여 놓은 티가 안 나고 "한 덩어리에서 갈라져 나온" 모양이 된다.
-     (예전 판은 손가락·엄지를 각각 테두리째 그려서 소시지를 붙여 놓은 것처럼 보였다)
-     가죽색 그라데이션은 userSpaceOnUse — 도형이 달라도 빛이 한 방향에서 온다.
-     글러브로 읽히게 하는 것 : 위로 뻗은 네 갈래 · 아래 바깥으로 벌어진 엄지 ·
-     그 사이(웹)의 격자 가죽끈 · 오목한 포켓 · 손끝을 가로지르는 끈. */
-  var GLV = {
-    /* [밑동x, 밑동y, 끝x, 끝y, 굵기] — 캡슐 하나가 손가락 하나 */
-    F: [[92, 126, 90, 62, 15.5], [110, 120, 114, 52, 16],
-        [128, 124, 136, 60, 15.5], [144, 132, 158, 84, 13.5]],
-    TH: [74, 168, 26, 100, 16],                 // 엄지 — 아래 바깥(왼쪽)으로 벌어진다
-    WEB: 'M36 92 L74 54 L86 76 L74 134 L52 130 Z',   // 엄지와 검지 사이를 메우는 웹
-    PALM: [108, 150, 50, 44],
-    HEEL: [104, 180, 45, 28],
-    POCK: [108, 148, 48, 42]
-  };
-  function glvCap(a, ex, st) {
-    return '<path d="M' + a[0] + ' ' + a[1] + ' L' + a[2] + ' ' + a[3] + '" fill="none" ' +
-      'stroke-linecap="round" stroke-width="' + (2 * a[4] + ex) + '"' + st + '/>';
-  }
-  /** 글러브 덩어리를 한 번 그린다. outline 이면 진갈색으로 부풀려서(=테두리) */
-  function glvBody(outline) {
-    /* 외곽선 두께 — viewBox 높이(240)의 2.4% = 5.76 을 양쪽에. 형태는 그대로다. */
-    var P = GLV, ex = outline ? 11.5 : 0, i, s = '';
-    var st = outline ? ' stroke="#2b241d"' : ' stroke="url(#bsGlv)"';
-    var fl = outline ? '#2b241d' : 'url(#bsGlv)';
-    for (i = 0; i < P.F.length; i++) s += glvCap(P.F[i], ex, st);
-    s += glvCap(P.TH, ex, st);
-    s += '<path d="' + P.WEB + '" fill="' + fl + '"' + st + ' stroke-width="' + ex + '" stroke-linejoin="round"/>';
-    s += '<ellipse cx="' + P.PALM[0] + '" cy="' + P.PALM[1] + '" rx="' + P.PALM[2] + '" ry="' + P.PALM[3] +
-      '" fill="' + fl + '"' + st + ' stroke-width="' + ex + '"/>';
-    s += '<ellipse cx="' + P.HEEL[0] + '" cy="' + P.HEEL[1] + '" rx="' + P.HEEL[2] + '" ry="' + P.HEEL[3] +
-      '" fill="' + fl + '"' + st + ' stroke-width="' + ex + '"/>';
-    return s;
-  }
-  function gloveSvg() {
-    var P = GLV;
-    return '<svg class="base-glovesvg" viewBox="0 0 200 240" aria-hidden="true">' +
-      '<defs>' +
-      '<linearGradient id="bsGlv" gradientUnits="userSpaceOnUse" x1="34" y1="34" x2="160" y2="212">' +
-      '<stop offset="0" stop-color="#dd9a55"/><stop offset=".5" stop-color="#b26c2b"/>' +
-      '<stop offset="1" stop-color="#844416"/></linearGradient>' +
-      '<radialGradient id="bsGlvD" cx="50%" cy="42%" r="58%">' +
-      '<stop offset="0" stop-color="#3f1e08" stop-opacity=".46"/>' +
-      '<stop offset=".55" stop-color="#3f1e08" stop-opacity=".2"/>' +
-      '<stop offset="1" stop-color="#3f1e08" stop-opacity="0"/></radialGradient>' +
-      '<radialGradient id="bsGlvL" cx="50%" cy="66%" r="56%">' +
-      '<stop offset="0" stop-color="#ffdcae" stop-opacity=".32"/>' +
-      '<stop offset="1" stop-color="#ffdcae" stop-opacity="0"/></radialGradient>' +
-      '</defs>' +
-      // 팔 — 손목에서 오른쪽 아래로 (기획서 그림)
-      '<path d="M132 190 L180 240" stroke="#2b241d" stroke-width="48.5" stroke-linecap="round" fill="none"/>' +
-      '<path d="M132 190 L180 240" stroke="#f3c9a0" stroke-width="37" stroke-linecap="round" fill="none"/>' +
-      // 하얀 손목 밴드
-      '<g transform="rotate(46 152 210)">' +
-      '<rect x="128" y="192" width="50" height="36" rx="9" fill="#f8f9fc" stroke="#2b241d" stroke-width="5.8"/>' +
-      '<path d="M140 196 L140 224 M152 196 L152 224 M164 196 L164 224" stroke="#d7dde8" stroke-width="2.4"/></g>' +
-      glvBody(true) + glvBody(false) +
-      // 포켓 — 위는 그늘, 아래는 빛. 오목한 접시로 보이게
-      '<ellipse cx="' + P.POCK[0] + '" cy="' + P.POCK[1] + '" rx="' + P.POCK[2] + '" ry="' + P.POCK[3] +
-      '" fill="url(#bsGlvD)"/>' +
-      '<ellipse cx="' + P.POCK[0] + '" cy="' + (P.POCK[1] + 18) + '" rx="' + (P.POCK[2] - 6) +
-      '" ry="' + (P.POCK[3] - 14) + '" fill="url(#bsGlvL)"/>' +
-      // 손가락 사이 골 — 얕게 파인 선. 갈라져 나온 것처럼 보이게 한다
-      '<g stroke="#2b241d" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".5">' +
-      '<path d="M101 68 C101 90 101 106 103 124"/><path d="M122 64 C123 88 123 104 123 122"/>' +
-      '<path d="M139 78 C141 98 140 112 139 126"/></g>' +
-      // 손끝을 가로지르는 가죽끈
-      '<path d="M88 54 C106 42 134 46 156 72" fill="none" stroke="#f0d3a4" stroke-width="3.8" ' +
-      'stroke-linecap="round" stroke-dasharray="7 10"/>' +
-      // 웹 — 조금 어두운 가죽 판 + 격자로 엮인 가죽끈
-      '<path d="M42 94 C44 86 62 66 72 60 C78 58 82 64 82 72 C80 90 76 116 72 128 ' +
-      'C70 134 62 132 56 128 C48 122 40 104 42 94 Z" fill="#8a4718" opacity=".4"/>' +
-      '<g stroke="#f3d9ae" stroke-width="4.2" stroke-linecap="round" fill="none">' +
-      '<path d="M44 96 L78 62 M54 122 L82 84"/>' +
-      '<path d="M42 88 L58 106 M52 78 L70 96 M62 68 L80 88 M48 108 L64 124"/></g>' +
-      // 뒤꿈치 바느질
-      '<g stroke="#f2d6ac" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85">' +
-      '<path d="M68 156 C90 174 130 174 152 154" stroke-dasharray="9 8"/>' +
-      '<path d="M76 176 C96 188 126 188 146 174" stroke-dasharray="8 8" opacity=".7"/></g>' +
-      // 포켓 테와 손끝의 빛
-      '<path d="M64 146 C74 182 142 182 152 144" fill="none" stroke="#ffd9a8" stroke-width="5" ' +
-      'stroke-linecap="round" opacity=".28"/>' +
-      '<path d="M92 60 C112 48 136 54 152 76" fill="none" stroke="#ffe4bd" stroke-width="4" ' +
-      'stroke-linecap="round" opacity=".3"/>' +
-      '</svg>';
-  }
-
-  /* =========================================================
-     인트로 — 기획서 3쪽 오른쪽 "시작 화면"
-     "단계를 선택하세요 / 1~7단계", "난이도: 쉬움, 보통, 하드"
-     ========================================================= */
-  /* 첫 화면에 버튼이 열 개(단계 7 + 난이도 3)라 아이가 무엇부터 눌러야 할지 몰랐다.
-     그래서 "N단계로 시작" 하나만 크게 놓고, 단계 일곱 개는 접어 둔다.
-     난이도는 이름표와 함께 한 줄로 묶었다. 눌러야 할 것은 결국 큰 버튼 하나다. */
   function introHtml() {
     var lv = '', i, d;
     for (i = 1; i <= 7; i++) {
@@ -365,30 +94,16 @@
       df += '<button type="button" class="base-chip sm" data-df="' + d + '">' + DIFFNAME[d] + '</button>';
     }
     var me = TEAM[C.mine], you = TEAM[C.cpu];
-    return '<div class="base-introbg"></div>' +
-      '<div class="gintro-box base-introbox">' +
-      '  <p class="gintro-by">학생이 만든 게임 · 기획 해산물 연합팀</p>' +
-      '  <h2>야구게임 ⚾</h2>' +
-      '  <div class="base-teams">' +
-      '    <span class="base-tteam ' + me.key + ' me">나 · ' + me.name + '</span>' +
-      '    <span class="base-vs">VS</span>' +
-      '    <span class="base-tteam ' + you.key + '">컴퓨터 · ' + you.name + '</span>' +
-      '    <em>팀 배치는 랜덤</em>' +
-      '  </div>' +
-      /* 큰 버튼 — stopPropagation 을 안 하니 누르면 그대로 경기가 시작된다 */
-      '  <div class="base-startrow">' +
-      '    <button type="button" class="base-bigstart" id="base-go">▶ <b id="base-gotx">1단계</b>로 시작</button>' +
-      '    <button type="button" class="base-more" id="base-more">단계 바꾸기 ▾</button>' +
-      '  </div>' +
-      '  <div class="base-chiprow fold" id="base-lvrow">' + lv + '</div>' +
-      '  <div class="base-dfline"><span class="base-selt">난이도</span>' +
-      '    <span class="base-chiprow" id="base-dfrow">' + df + '</span></div>' +
-      '  <p class="gintro-hint">공마다 <b>1루타 · 2루타 · 3루타 · 홈런</b>이 미리 정해져 날아와요.' +
-      '     좋은 공일수록 빨라요 (1루타 6~10초 · 홈런 2~3.5초)<br>' +
-      '     공에 적힌 낱말을 치면 그 공대로 진루! 오타는 한 타석에 한 번 봐줘요 (두 번째부터 스트라이크)<br>' +
-      '     홈런 공은 스무 번에 한 번! 수비 때 맞히면 아웃, 놓치면 그 공만큼 상대가 진루 · ' + INNINGS + '이닝</p>' +
-      '  <p class="gintro-go">엔터를 누르면 경기 시작</p>' +
-      '</div>';
+    return STUDENT_STAGE.intro('base', [
+      '공에 적힌 <b>낱말</b>을 쳐요. 공격에서는 안타, 수비에서는 아웃이에요.',
+      '좋은 공일수록 빨라요. 한 타석에서 두 번 틀리면 스트라이크예요.'
+    ], {
+      sample:'<div class="camp-teams"><b class="' + me.key + '">나 · ' + me.name + '</b> 대 ' +
+        '<b class="' + you.key + '">컴퓨터 · ' + you.name + '</b></div>',
+      controls:'<div class="camp-pick" id="base-dfrow" role="group" aria-label="난이도">' + df + '</div>' +
+        '<div class="camp-pick" id="base-lvrow" role="group" aria-label="낱말 단계">' + lv + '</div>',
+      button:'<b id="base-gotx">1단계</b>로 시작', buttonId:'base-go'
+    });
   }
 
   /* =========================================================
@@ -398,22 +113,21 @@
     return '' +
       /* ---- 공격 화면 (기획서 3쪽) ---- */
       '<div class="base-att">' +
-      fieldSvg() +
+      S.baseballField() +
       '  <div class="base-runner r1" id="base-r1">' + runnerSvg() + '</div>' +
       '  <div class="base-runner r2" id="base-r2">' + runnerSvg() + '</div>' +
       '  <div class="base-runner r3" id="base-r3">' + runnerSvg() + '</div>' +
       /* 베이스 사이를 달려가는 주자가 잠깐 생겼다 사라지는 자리 */
       '  <div class="base-runlay" id="base-runlay"></div>' +
-      '  <div class="base-pitcher" id="base-pitcher">' + pitcherSvg() + '</div>' +
-      '  <div class="base-batter">' + batterSvg() + '</div>' +
+      '  <div class="base-pitcher" id="base-pitcher">' + S.athlete('pitch') + '</div>' +
+      '  <div class="base-batter">' + S.athlete('bat') + '</div>' +
       '  <div class="base-scorebox" id="base-scorebox"><b id="base-sb-me">0</b><i>:</i><b id="base-sb-you">0</b></div>' +
-      '  <div class="base-bat">' + batSvg() + '</div>' +
       '</div>' +
       /* ---- 수비 화면 (기획서 4쪽) ---- */
       '<div class="base-def">' +
       '  <div class="base-sun">' + sunSvg() + '</div>' +
-      '  <div class="base-cloud c1"></div><div class="base-cloud c2"></div>' +
-      '  <div class="base-glove" id="base-glove">' + gloveSvg() + '</div>' +
+      S.bleachers(true) +
+      '  <div class="base-glove" id="base-glove">' + S.defenseGlove() + '</div>' +
       '</div>' +
       /* ---- 공 (두 화면이 같이 쓴다) ---- */
       '<div class="base-ball" id="base-ball">' + ballSvg() +
@@ -442,7 +156,7 @@
       '</div>' +
       '<div class="base-half" id="base-half"></div>' +
       /* 첫 오타를 봐줄 때 뜨는 표시 — 스트라이크가 아니라 "다시 쳐" 라는 뜻 */
-      '<div class="base-again" id="base-again"><b>다시!</b><span>오타는 한 번 봐줘요</span></div>' +
+      '<div class="base-again" id="base-again"><b>한 번 더!</b><span>다시 쳐 보세요</span></div>' +
       '<div class="base-banner" id="base-banner"></div>';
   }
 
@@ -493,7 +207,9 @@
     var mark = function (row, attr, val) {
       var bs = row.querySelectorAll('button'), i;
       for (i = 0; i < bs.length; i++) {
-        bs[i].classList.toggle('on', bs[i].getAttribute(attr) === String(val));
+        var on = bs[i].getAttribute(attr) === String(val);
+        bs[i].classList.toggle('on', on);
+        bs[i].setAttribute('aria-pressed', String(on));
       }
     };
     var lvRow = st.querySelector('#base-lvrow');
@@ -516,15 +232,6 @@
     mark(lvRow, 'data-lv', C.stage);
     mark(dfRow, 'data-df', C.diff);
 
-    // "단계 바꾸기" 를 눌러야 일곱 개가 펼쳐진다
-    var more = st.querySelector('#base-more');
-    if (more) {
-      more.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var open = lvRow.classList.toggle('open');
-        more.textContent = open ? '단계 접기 ▴' : '단계 바꾸기 ▾';
-      });
-    }
   }
 
   function updHead() {
@@ -674,22 +381,19 @@
     if (!b) return;
     var x, y, sc;
     if (C.top) {
-      // 투수의 손(53, 29) 에서 홈플레이트(50, 78) 로
-      x = 53 - 3 * p + Math.sin(p * 5) * 1.4;
-      y = 29 + 49 * (p * p * 0.6 + p * 0.4);
-      /* 처음부터 낱말이 읽혀야 한다 — 예전엔 0.58 배로 시작해 날아오는 내내 글씨가 작았다 */
-      sc = 0.74 + 0.4 * p;
+      // 마운드 옆에서 홈 플레이트로. 공이 투수의 얼굴을 가리지 않는다.
+      x = 54 - 4 * p + Math.sin(p * 5) * 1.4;
+      y = 32 + 46 * (p * p * 0.6 + p * 0.4);
     } else {
-      // 하늘에서 글러브의 포켓으로 떨어진다.
-      // 글러브(left 42%, top 56%, 높이 56vh)의 포켓 한가운데가 경기장의 약 43%,64% —
-      // 공 반지름만큼 위인 43%,61% 로 보내면 포켓 안에 얹힌 것처럼 보인다
+      // 수비 첫 장면에도 낱말이 보이도록 전광판 아래에서 출발한다.
       x = C.lane + (43 - C.lane) * p;
-      y = -8 + 69 * p;
-      sc = 0.66 + 0.46 * p;
+      y = 31 + 30 * p;
     }
+    sc = .84 + .25 * p;
     b.style.left = x + '%';
-    b.style.top = y + '%';
+    b.style.setProperty('--y',y + '%');
     b.style.setProperty('--sc', sc.toFixed(3));
+    if (!C.top) b.style.setProperty('--p', p.toFixed(4));
   }
 
   /** 입력창을 비운다 — 값만 지우면 안 된다.
@@ -829,7 +533,7 @@
     var got = advance(bases, true);
     C.strikes = 0;
     showBoard();
-    banner(name, got > 0 ? (got + '점을 냈어요!') : ('“' + item.word + '” 를 쳤어요'),
+    banner(name, got > 0 ? (got + '점을 냈어요!') : ('“' + item.word + '” 성공!'),
       kind === 'hr' ? 'hr' : 'hit');
     if (kind === 'hr') {
       /* 이 게임 최고의 순간 — 스무 번에 한 번뿐이다(규칙 4). 여기만 큰 보상을 쓴다. */
@@ -846,7 +550,7 @@
     var w = C.wrap;
     if (!w) return;
     w.classList.add('swing');
-    setTimeout(function () { if (C.wrap) C.wrap.classList.remove('swing'); }, 520);
+    setTimeout(function () { w.classList.remove('swing'); }, 520);
   }
 
   /* =========================================================
@@ -856,10 +560,10 @@
   function defOut(item) {
     var fly = Math.random() < 0.5;
     var sub = item.hitKind === 'hr' ? '홈런 공을 잡아냈어요!'
-      : (fly ? '뜬공을 글러브로 잡았어요' : '“' + item.word + '” 를 잡아 아웃');
-    banner(item.hitKind === 'hr' ? '홈런 저지!' : (fly ? 'fly out!' : '아웃!'), sub, 'out');
+      : (fly ? '뜬공을 글러브로 잡았어요' : '“' + item.word + '” 잡기 성공!');
+    banner(item.hitKind === 'hr' ? '홈런 저지!' : (fly ? '뜬공 아웃!' : '아웃!'), sub, 'out');
     A.sfx('hit');
-    A.flashItem({ icon: '🧤', name: fly ? 'fly out! 잡았어요' : '아웃! 잘 잡았어요', color: '#6ee7a0' });
+    A.flashItem({ icon: '🧤', name: fly ? '뜬공을 잡았어요' : '아웃! 잘 잡았어요', color: '#6ee7a0' });
     catchPop();
     addOut();
   }
@@ -948,8 +652,9 @@
     });
 
     // 다 뛰고 나면 루에 선 주자를 다시 보여 준다
+    var wrap = C.wrap;
     C.runTimer = setTimeout(function () {
-      if (C.wrap) C.wrap.classList.remove('running');
+      wrap.classList.remove('running');
       if (lay) lay.innerHTML = '';
     }, longest * RUN_SEG + 220);
   }
@@ -1049,19 +754,18 @@
       (extra ? '<em>' + A.esc(extra) + '</em>' : '');
     el.className = 'base-half on';
     setTimeout(function () {
-      var e = A.el('base-half');
-      if (e) e.className = 'base-half';
+      el.className = 'base-half';
     }, 1500);
   }
 
   function finish() {
     var me = C.run.me, you = C.run.cpu;
     var msg;
-    if (me > you) msg = '🏆 ' + TEAM[C.mine].name + ' 승리! ' + me + ' : ' + you;
-    else if (me < you) msg = '😢 ' + TEAM[C.cpu].name + ' 에게 졌어요 ' + me + ' : ' + you;
-    else msg = '🤝 무승부 ' + me + ' : ' + you;
+    if (me > you) msg = TEAM[C.mine].name + ' 승리!';
+    else if (me < you) msg = TEAM[C.cpu].name + '이 이겼어요';
+    else msg = '비겼어요';
     A.progress(1);
-    A.gameOver(msg, me > you);
+    A.gameOver(msg, me > you, {detail:'우리 ' + TEAM[C.mine].name + ' ' + me + '점 · 상대 ' + TEAM[C.cpu].name + ' ' + you + '점'});
   }
 
   /* =========================================================

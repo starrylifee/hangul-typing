@@ -66,34 +66,29 @@
      원 안에서 서로 겹치지 않도록 다섯 자리를 미리 잡았다.
      x,y 는 카드 상자의 % 자리 (원의 중심 50,50 · 반지름 50) */
   var SLOT = [
-    { x: 50, y: 18 },
-    { x: 27, y: 38 },
-    { x: 73, y: 38 },
-    { x: 50, y: 58 },
-    { x: 31, y: 78 },
-    { x: 69, y: 78 }      // 낱말이 6개일 때를 위한 여섯 번째 자리
+    { x:50, y:19, space:47 },
+    { x:26, y:43, space:36 },
+    { x:74, y:43, space:36 },
+    { x:32, y:69, space:32 },
+    { x:68, y:69, space:32 }
   ];
 
   /* ---------- 낱말 21개의 색 ----------
-     "낱말이 전부 같은 검정이라 색으로 짝을 찾는 재미가 없다" 는 지적을 고쳤다.
-     황금각(137.5°)으로 색상을 벌려 서로 붙지 않게 하고, 밝기·채도를 세 단계로
-     번갈아 줘서 색상만으로 구분이 안 되는 짝도 갈린다.
-     흰 카드 위에 얹히니 밝기는 30~44%(중간 톤) 안에서만 쓴다. 너무 쨍하면 눈이 아프다. */
+     같은 낱말은 어느 카드에서도 같은 색으로 인쇄한다. 밝은 초록은 더 어둡게 맞춘다. */
   var TONE = [
     { s: 62, l: 35 },
-    { s: 48, l: 44 },
+    { s: 52, l: 37 },
     { s: 74, l: 30 }
   ];
   function wordColor(i) {
     var h = Math.round((i * 137.508) % 360);
-    // 노랑~연두(45~95°)는 같은 밝기라도 밝게 보인다. 조금 더 눌러 준다.
     var t = TONE[i % 3], l = t.l;
-    if (h >= 40 && h <= 100) l -= 6;
-    if (h >= 170 && h <= 200) l -= 3;
+    if (h >= 40 && h <= 185) l = Math.min(l, 26);
+    if (h > 185 && h <= 210) l = Math.min(l, 31);
     return 'hsl(' + h + ' ' + t.s + '% ' + l + '%)';
   }
 
-  var G, C, ro = null;
+  var G, C;
 
   /* =========================================================
      GF(4) — 원소 4개인 체 (덧셈은 XOR, 곱셈은 표)
@@ -158,49 +153,8 @@
     return -1;
   }
 
-  /* =========================================================
-     그림 — 다른 학생 게임(인형·동물)과 같은 손그림 결
-     외곽선 #2b241d · 굵기는 viewBox 높이의 2.4% · 모서리 둥글게 · 단색 평면
-     ========================================================= */
-
-  /** 카드 뒷면 무늬 — AI 카드는 이걸 덮어쓴다 (여기서 정답을 찾는 게 아니라는 표시) */
   function backSvg() {
-    return '<svg class="doble-svg" viewBox="0 0 100 100" aria-hidden="true">' +
-      '<circle cx="50" cy="50" r="48" fill="#5f6f96"/>' +
-      '<circle cx="50" cy="50" r="39" fill="none" stroke="#efe6d4" ' +
-      'stroke-width="2.4" stroke-dasharray="5 6"/>' +
-      '<path d="M50 20 C55 39 61 45 80 50 C61 55 55 61 50 80 ' +
-      'C45 61 39 55 20 50 C39 45 45 39 50 20 Z" fill="#efe6d4"/>' +
-      '<circle cx="50" cy="50" r="8.5" fill="#e8b04b"/>' +
-      '<circle cx="50" cy="12" r="2.6" fill="#efe6d4" stroke="none"/>' +
-      '<circle cx="88" cy="50" r="2.6" fill="#efe6d4" stroke="none"/>' +
-      '<circle cx="50" cy="88" r="2.6" fill="#efe6d4" stroke="none"/>' +
-      '<circle cx="12" cy="50" r="2.6" fill="#efe6d4" stroke="none"/>' +
-      '</svg>';
-  }
-
-  /** 가운데 더미의 옆면 — 카드가 쌓인 두께가 아래쪽으로 삐죽 보인다 */
-  function stackSvg() {
-    return '<svg class="doble-svg doble-stacksvg" viewBox="0 0 120 120" aria-hidden="true">' +
-      '<circle cx="52" cy="70" r="46" fill="#b9ac93"/>' +
-      '<circle cx="55" cy="65" r="46" fill="#cfc3a9"/>' +
-      '<circle cx="60" cy="60" r="46" fill="#e6dbc4"/>' +
-      '</svg>';
-  }
-
-  /** 승리 화면 장식 — 트로피와 리본 */
-  function trophySvg() {
-    return '<svg class="doble-svg doble-trophy" viewBox="0 0 100 100" aria-hidden="true">' +
-      '<path d="M22 34 C10 34 10 50 24 54" fill="none" stroke-width="4.2"/>' +
-      '<path d="M78 34 C90 34 90 50 76 54" fill="none" stroke-width="4.2"/>' +
-      '<path d="M26 16 h48 v20 C74 52 64 62 50 62 C36 62 26 52 26 36 Z" fill="#f0b73f"/>' +
-      '<path d="M44 62 h12 v12 h-12 z" fill="#d99c2b"/>' +
-      '<path d="M30 74 h40 v10 h-40 z" fill="#f0b73f"/>' +
-      '<path d="M24 84 h52 v8 h-52 z" fill="#c9862188"/>' +
-      '<path d="M24 84 h52 v8 h-52 z" fill="#d99c2b"/>' +
-      '<path d="M50 26 l4.6 9.4 10.4 1.5 -7.5 7.3 1.8 10.3 -9.3 -4.9 -9.3 4.9 ' +
-      '1.8 -10.3 -7.5 -7.3 10.4 -1.5 Z" fill="#fff3d0"/>' +
-      '</svg>';
+    return STUDENT_ART.svg(STUDENT_ART.back(), '-70 -70 140 140','doble-back');
   }
 
   /* =========================================================
@@ -219,12 +173,13 @@
       var s = card[i];
       var p = SLOT[i] || SLOT[0];
       var r1 = jit(cid, s), r2 = jit(s, cid + 7), r3 = jit(cid + 3, s + 5);
-      var rot = (r1 * 22 - 11).toFixed(1);          // 기울기 -11° ~ +11°
-      var sc = (0.9 + r2 * 0.24).toFixed(2);        // 크기 0.90 ~ 1.14배
-      var dx = (p.x + r3 * 3 - 1.5).toFixed(1);
+      var rot = (r1 * 13 - 6.5).toFixed(1);
+      var sc = (0.94 + r2 * 0.10).toFixed(2);
+      var fs = Math.min(12, p.space / C.words[s].length).toFixed(1);
+      var dx = (p.x + r3 * 1.5 - .75).toFixed(1);
       var dy = (p.y + r1 * 3 - 1.5).toFixed(1);
       out += '<span class="doble-w" data-s="' + s + '" style="left:' + dx + '%;top:' + dy +
-        '%;--rot:' + rot + 'deg;--sc:' + sc + ';--wc:' + C.color[s] + '">' +
+        '%;--rot:' + rot + 'deg;--sc:' + sc + ';--size:' + fs + 'cqw;--wc:' + C.color[s] + '">' +
         A.esc(C.words[s]) + '</span>';
     }
     return out;
@@ -250,84 +205,15 @@
   }
 
   /* =========================================================
-     판 크기 — 게임판(stage) 높이에 맞춰 카드 지름을 px 로 정한다.
-     vh 로 잡으면 "⌨️ 자판" 을 켰을 때 판이 낮아지면서 카드가 넘쳐 잘렸다.
-     글자 크기도 전부 카드 지름에서 파생시킨다 → 카드 낱말이 늘 화면에서 제일 큰 글자.
-     ========================================================= */
-  function fit() {
-    var tbl = A.el('doble-tbl'), st = A.stage();
-    if (!tbl || !st) return;
-    var h = st.clientHeight, w = st.clientWidth;
-    if (!h || !w) return;
-    tbl.dataset.h = h;
-
-    var pile = Math.min(h * 0.66, w * 0.31, 620);
-    if (pile < 110) pile = 110;
-    var wf = pile * 0.105;                       // 가운데 카드 낱말 (화면에서 제일 큰 글자)
-
-    function px(k, v) { tbl.style.setProperty(k, v.toFixed(1) + 'px'); }
-    px('--pile', pile);
-    px('--mine', pile * 0.80);
-    px('--foe', pile * 0.44);
-    px('--wfb', wf);
-    px('--wfm', pile * 0.80 * 0.125);
-    px('--hud', wf * 0.60);                      // "나"·"AI" — 낱말의 0.6배
-    px('--hudb', wf * 0.52);
-    px('--sub', wf * 0.40);
-    px('--lb', wf * 0.38);
-    px('--bar', Math.max(8, pile * 0.045));
-  }
-
-  var sizeHooked = false;
-  function watchSize() {
-    var st = A.stage();
-    if (!sizeHooked) {
-      sizeHooked = true;
-      window.addEventListener('resize', function () { if (C) fit(); });
-    }
-    if (ro) { try { ro.disconnect(); } catch (e) { } ro = null; }
-    if (window.ResizeObserver && st) {
-      ro = new window.ResizeObserver(function () { fit(); });
-      ro.observe(st);
-    }
-  }
-
-  /* =========================================================
      인트로 (엔터 → 3·2·1 → 시작)
      ========================================================= */
-  function miniCard(list, cols) {
-    var s = '<span class="doble-minic">';
-    for (var i = 0; i < list.length; i++) {
-      s += '<i style="color:' + cols[i] + '">' + A.esc(list[i]) + '</i>';
-    }
-    return s + '</span>';
-  }
-
   function introHtml() {
     var st = STAGES[curStage - 1];
-    var c0 = wordColor(0), c1 = wordColor(4), c2 = wordColor(8),
-      c3 = wordColor(13), c4 = wordColor(17);
-    return '<div class="doble-introbg"></div>' +
-      '<div class="gintro-box doble-introbox">' +
-      '  <p class="gintro-by">학생이 만든 게임 · 기획 LEE 팀</p>' +
-      '  <h2>타자 도블</h2>' +
-      '  <p class="gintro-desc"><b>내 카드</b>와 <b>가운데 더미 맨 위 카드</b>에<br>' +
-      '     똑같이 들어 있는 낱말이 <b>딱 하나</b> 있어요. 찾아서 치세요!</p>' +
-      '  <div class="doble-introrow">' +
-      miniCard(['아이', '어머니', '몸'], [c0, c1, c2]) +
-      '    <span class="doble-eq">＝</span>' +
-      miniCard(['아이', '허리', '말'], [c0, c3, c4]) +
-      '    <span class="doble-eq">·</span>' +
-      '    <span class="doble-minic back">' + backSvg() +
-      '      <em>AI 카드는<br>뒤집혀 있어요</em></span>' +
-      '  </div>' +
-      '  <p class="gintro-hint">같은 낱말은 <b>어느 카드에서나 같은 색</b>이에요<br>' +
-      LIMIT + '초 안에 못 찾거나 다른 낱말을 치면 그 카드는 컴퓨터 것 · ' +
-      '남은 시간은 점수(1초 +' + FAST_BONUS + '점)<br>' +
-      '카드 ' + TOTAL + '장을 다 나눠 가진 뒤 더 많이 가진 쪽이 승리 · ' +
-      '지금은 <b>' + st.no + '단계 · ' + A.esc(st.name) + '</b></p>' +
-      '  <p class="gintro-go">엔터를 누르면 시작해요</p>' +
-      '</div>';
+    return STUDENT_STAGE.intro('doble', [
+      '<b>내 카드와 가운데 카드</b>에 똑같이 있는 낱말 하나를 찾아요. 색도 같아요.',
+      '첫 카드는 ' + LIMIT + '초 안에 쳐요. 시간이 다 되거나 ' + WRONG_MAX + '번 틀리면 컴퓨터가 가져가요.',
+      '남은 1초마다 ' + FAST_BONUS + '점을 받아요. <b>' + TOTAL + '장</b> 중 더 많이 모으면 이겨요.'
+    ], {button:st.no + '단계 시작', extra:'<span>' + A.esc(st.name) + '</span>'});
   }
 
   /* =========================================================
@@ -345,45 +231,39 @@
     var table = document.createElement('div');
     table.className = 'doble-table';
     table.id = 'doble-tbl';
+    var a = STUDENT_ART;
     table.innerHTML =
       '<div class="doble-top">' +
       '  <div class="doble-side me">' +
-      '    <span class="who">나</span>' +
-      '    <span class="have">보유한 카드 <b id="doble-mycnt">1</b>장</span>' +
+      a.svg(a.star(0,0,.95,a.gold,0,a.ink)+a.at(0,1,.54,a.eyes()+a.smile),'-30 -30 60 60') +
+      '    <span class="who">나</span><span><b id="doble-mycnt">1</b>장</span>' +
       '  </div>' +
       '  <div class="doble-mid">' +
-      '    <div class="doble-stg"><b id="doble-stgno">' + st.no + '단계</b>' +
-      '       <span id="doble-stgnm">· ' + A.esc(st.name) + '</span></div>' +
-      '    <div class="doble-time">' +
-      '      <div class="lb">시간 <b id="doble-sec">' + LIMIT + '</b>초 남음' +
-      '        <em id="doble-bonus">지금 맞히면 +0점</em></div>' +
-      '      <div class="bar" id="doble-tbar"><i id="doble-tb"></i></div>' +
-      '    </div>' +
+      '    <span class="doble-stg"><b id="doble-stgno">' + st.no + '단계</b>' +
+      '       <span id="doble-stgnm"> · ' + A.esc(st.name) + '</span></span>' +
+      '    <span class="doble-time"><b id="doble-sec">' + LIMIT + '</b>초</span>' +
+      '    <span id="doble-bonus"></span>' +
+      '    <div id="doble-tbar"><i id="doble-tb"></i></div>' +
       '  </div>' +
-      '  <div class="doble-side ai">' +
-      '    <span class="who">AI</span>' +
-      '    <span class="have">보유한 카드 <b id="doble-aicnt">1</b>장</span>' +
+      '  <div class="doble-side ai">' + backSvg() +
+      '    <span class="who">컴퓨터</span><span><b id="doble-aicnt">1</b>장</span>' +
       '  </div>' +
       '</div>' +
       '<div class="doble-row" id="doble-rowbox">' +
       '  <div class="doble-col">' +
-      '    <div class="doble-lb">내 카드</div>' +
       '    <div class="doble-card mine" id="doble-my"></div>' +
+      '    <span class="doble-lb">내 카드</span>' +
       '  </div>' +
       '  <div class="doble-col mid">' +
-      '    <div class="doble-lb">가운데 카드 더미 <b id="doble-left">18</b>장</div>' +
-      '    <div class="doble-pilebox">' + stackSvg() +
-      '      <div class="doble-card big" id="doble-pile"></div>' +
-      '    </div>' +
+      '    <div class="doble-pilebox"><div class="doble-card big" id="doble-pile"></div></div>' +
+      '    <span class="doble-lb">가운데 카드<span><b id="doble-left">18</b>장</span></span>' +
       '  </div>' +
       '  <div class="doble-col foe">' +
-      '    <div class="doble-lb">AI 카드 <span class="dim">(뒤집힘)</span></div>' +
       '    <div class="doble-card foe back" id="doble-ai"></div>' +
+      '    <span class="doble-lb">컴퓨터 카드</span>' +
       '  </div>' +
       '</div>' +
-      '<p class="doble-tip"><b>내 카드</b>와 <b>가운데 카드</b>에 똑같이 있는 낱말 하나를 찾아 치세요' +
-      '<span class="doble-wrong" id="doble-wrong"></span>' +
-      (DECK_OK ? '' : ' · (카드 검산 실패)') + '</p>';
+      '<div class="doble-wrong" id="doble-wrong" role="status"></div>';
     A.stage().appendChild(table);
 
     /* ---------- 규칙 1 — 카드를 나눈다 ---------- */
@@ -397,7 +277,7 @@
       myN: 1, aiN: 1, total: cards.length,
       round: 0, rounds: cards.length - 2, streak: 0, bonusSum: 0,
       timeLeft: LIMIT, limit: LIMIT, errBase: 0, phase: 'wait', answer: -1,
-      myAns: null, tick: 0
+      myAns: null
     };
     G.doble = C;
     G.items = [];
@@ -405,9 +285,6 @@
     renderCard('doble-my', C.my, C.myId);
     renderBack('doble-ai', C.aiN);
     showCount();
-    fit();
-    watchSize();
-    setTimeout(fit, 60);
     nextRound();
   }
 
@@ -425,7 +302,7 @@
     b.style.width = (left / C.limit * 100) + '%';
     if (box) box.classList.toggle('hot', left <= C.limit * 0.32);
     var bo = A.el('doble-bonus');
-    if (bo) bo.textContent = '지금 맞히면 +' + (Math.ceil(left) * FAST_BONUS) + '점';
+    if (bo) bo.textContent = '보너스 +' + (Math.ceil(left) * FAST_BONUS) + '점';
   }
 
   /* =========================================================
@@ -472,8 +349,7 @@
     // 안 떼면 나중에 흔들림(shake)을 붙였다 뗄 때 들어오는 움직임이 다시 재생돼
     // 카드가 잠깐 사라진 것처럼 보인다.
     setTimeout(function () {
-      var e = A.el('doble-pile');
-      if (e) e.classList.remove('in');
+      pileBox.classList.remove('in');
     }, 420);
 
     // 진 판에서는 내 카드가 그대로 남는다. 지난 판의 빨간 표시를 지우고 시작한다.
@@ -513,19 +389,13 @@
     if (!C || C.phase !== 'play') return;
     C.timeLeft -= dt;
     showTime();
-    // 자판 안내를 켜고 끄면 판 높이가 바뀐다. 몇 프레임에 한 번 확인해 다시 맞춘다.
-    C.tick++;
-    if (C.tick % 12 === 0) {
-      var tbl = A.el('doble-tbl'), st = A.stage();
-      if (tbl && st && String(st.clientHeight) !== tbl.dataset.h) fit();
-    }
     // "잘못 치면" — 다른 낱말을 여러 번 치면 그 카드는 AI 것
     var wrong = G.errors - C.errBase;
     if (wrong !== C.wrongShown) {
       if (wrong > C.wrongShown && C.wrongShown >= 0) shake();
       C.wrongShown = wrong;
       var we = A.el('doble-wrong');
-      if (we) we.textContent = wrong > 0 ? ' · 잘못 친 횟수 ' + wrong + ' / ' + WRONG_MAX : '';
+      if (we) we.textContent = wrong > 0 ? '틀린 횟수 ' + wrong + ' / ' + WRONG_MAX : '';
     }
     if (wrong >= WRONG_MAX) { loseCard('잘못 쳤어요'); return; }
     if (C.timeLeft <= 0) { A.sfx('bad'); loseCard('시간이 다 됐어요'); }
@@ -547,6 +417,7 @@
   function flyTo(fromId, toId) {
     var a = A.el(fromId), b = A.el(toId);
     if (!a || !b) return;
+    if (toId === 'doble-ai' && !b.offsetWidth) b = A.el('doble-aicnt');
     var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     // 크롬북 축소(body zoom) 보정 — 잰 좌표는 축소 후, style 픽셀은 축소 전
     var z = parseFloat(getComputedStyle(document.body).zoom) || 1;
@@ -595,7 +466,7 @@
     }
 
     setTimeout(function () {
-      if (!C || !G || G.over) return;
+      if (!pileBox.isConnected || A.state() !== G || !C || !G || G.over) return;
       C.my = got;                       // 가져온 카드가 내 새 카드가 된다
       C.myId = C.pileId;
       renderCard('doble-my', C.my, C.myId);
@@ -637,7 +508,7 @@
     });
 
     setTimeout(function () {
-      if (!C || !G || G.over) return;
+      if (!pileBox.isConnected || A.state() !== G || !C || !G || G.over) return;
       C.ai = got;                       // AI가 가져간 카드가 AI의 새 카드가 된다
       C.aiId = C.pileId;
       renderBack('doble-ai', C.aiN);
@@ -657,63 +528,19 @@
     C.phase = 'end';
     A.progress(1);
     var win = C.myN > C.aiN;
-    var msg = win
-      ? '🏆 나 ' + C.myN + '장 · AI ' + C.aiN + '장 — 승리!'
-      : (C.myN === C.aiN
-        ? '🤝 나 ' + C.myN + '장 · AI ' + C.aiN + '장 — 비겼어요'
-        : '🤖 나 ' + C.myN + '장 · AI ' + C.aiN + '장 — 아쉬워요');
-    var me = C.myN, ai = C.aiN, left = C.pile.length, bonus = C.bonusSum;
-    if (win) A.cheer({ icon: '🏆', name: '승리!', sub: '나 ' + me + '장 · AI ' + ai + '장', color: '#ffd166' });
-    A.gameOver(msg, win);
-    endScreen(win, me, ai, early ? left : 0, bonus);
-  }
-
-  /** 기획서 3쪽 그림 — 축하합니다!!! / 승리하셨습니다~ / 다시하기 · 다음단계 */
-  function endScreen(win, me, ai, left, bonus) {
+    var msg = win ? '이겼어요!' : (C.myN === C.aiN ? '비겼어요' : '컴퓨터가 이겼어요');
     var last = curStage >= STAGES.length;
-    var ov = document.createElement('div');
-    ov.className = 'doble-end' + (win ? ' win' : '');
-    ov.innerHTML =
-      '<div class="doble-endtop">' +
-      '  <div class="doble-side me"><span class="who">나</span>' +
-      '    <span class="have">보유한 카드 ' + me + '장</span></div>' +
-      '  <div class="doble-side ai"><span class="who">AI</span>' +
-      '    <span class="have">보유한 카드 ' + ai + '장</span></div>' +
-      '</div>' +
-      '<div class="doble-endmid">' +
-      (win ? trophySvg() : '') +
-      (win
-        ? '<h2>축하합니다!!!</h2><p>승리하셨습니다~</p>'
-        : (me === ai
-          ? '<h2>비겼습니다</h2><p>한 장 차이로 갈려요, 다시 해 볼까요?</p>'
-          : '<h2>아쉬워요</h2><p>AI가 카드를 더 많이 가져갔어요</p>')) +
-      (left > 0
-        ? '<p class="doble-endnote">남은 ' + left + '장을 다 가져가도 승부가 안 바뀌어 여기서 끝냈어요</p>'
-        : '') +
-      (bonus > 0
-        ? '<p class="doble-endnote">빨리 쳐서 받은 시간 보너스 <b>+' + bonus + '점</b></p>'
-        : '') +
-      '  <div class="doble-endbtns">' +
-      '    <button class="doble-btn" id="doble-again">다시하기</button>' +
-      (win && !last ? '<button class="doble-btn go" id="doble-next">다음단계</button>' : '') +
-      (win && last ? '<button class="doble-btn go" id="doble-first">처음 단계로</button>' : '') +
-      '  </div>' +
-      '  <button class="doble-more" id="doble-more">점수·타수 보기</button>' +
-      '</div>';
-    A.stage().appendChild(ov);
-
-    A.el('doble-again').onclick = function () { GAMES.start('doble'); };
-    if (A.el('doble-next')) {
-      A.el('doble-next').onclick = function () {
-        curStage = Math.min(STAGES.length, curStage + 1);
-        GAMES.start('doble');
-      };
-    }
-    if (A.el('doble-first')) {
-      A.el('doble-first').onclick = function () { curStage = 1; GAMES.start('doble'); };
-    }
-    A.el('doble-more').onclick = function () { ov.remove(); };
-    A.el('doble-again').focus();
+    var score = '나 ' + C.myN + '장 · 컴퓨터 ' + C.aiN + '장';
+    if (C.bonusSum) score += ' · 시간 보너스 +' + C.bonusSum + '점';
+    if (early) score += ' (남은 ' + C.pile.length + '장으로 승부가 바뀌지 않아요.)';
+    A.gameOver(msg, win, {
+      detail:score,
+      next:win && {
+        id:last?'doble-first':'doble-next',
+        label:last?'처음 단계로':'다음 단계',
+        go:function() { curStage=last?1:curStage+1; GAMES.start('doble'); }
+      }
+    });
   }
 
   /* ---------- 낱말 표시 갱신 ---------- */
